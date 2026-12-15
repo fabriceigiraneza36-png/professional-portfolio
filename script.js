@@ -1,112 +1,76 @@
 (() => {
-  // ===== Loader =====
-  const loader = document.getElementById("loader");
-  const countEl = loader.querySelector(".loader-count");
-  const bar = loader.querySelector(".loader-bar span");
-  const app = document.getElementById("app");
+  "use strict";
 
-  let progress = 0;
-  const duration = 1800;
-  const start = performance.now();
+  const toggle = document.querySelector(".menu-toggle");
+  const menu = document.querySelector("#primary-nav");
 
-  function tick(now) {
-    const elapsed = now - start;
-    progress = Math.min(100, Math.round((elapsed / duration) * 100));
-    countEl.textContent = progress;
-    bar.style.width = progress + "%";
+  const closeMenu = () => {
+    if (!toggle || !menu) return;
+    toggle.setAttribute("aria-expanded", "false");
+    toggle.setAttribute("aria-label", "Open navigation");
+    menu.classList.remove("is-open");
+  };
 
-    if (progress < 100) {
-      requestAnimationFrame(tick);
-    } else {
-      setTimeout(() => {
-        loader.classList.add("done");
-        app.classList.remove("hidden");
-      }, 250);
-    }
-  }
+  const openMenu = () => {
+    if (!toggle || !menu) return;
+    toggle.setAttribute("aria-expanded", "true");
+    toggle.setAttribute("aria-label", "Close navigation");
+    menu.classList.add("is-open");
+  };
 
-  requestAnimationFrame(tick);
-
-  // ===== Time & Greeting =====
-  const timeEl = document.getElementById("current-time");
-  const greetEl = document.getElementById("greeting");
-
-  function updateTime() {
-    const now = new Date();
-    const h = now.getHours();
-    const m = String(now.getMinutes()).padStart(2, "0");
-    const s = String(now.getSeconds()).padStart(2, "0");
-    const period = h >= 12 ? "PM" : "AM";
-    const hour12 = h % 12 || 12;
-
-    timeEl.textContent = `${hour12}:${m}:${s} ${period}`;
-
-    let greeting = "Good Day";
-    if (h < 12) greeting = "Good Morning";
-    else if (h < 17) greeting = "Good Afternoon";
-    else if (h < 21) greeting = "Good Evening";
-    else greeting = "Good Night";
-
-    greetEl.textContent = greeting + ",";
-  }
-
-  updateTime();
-  setInterval(updateTime, 1000);
-
-  // ===== Year =====
-  document.getElementById("year").textContent = new Date().getFullYear();
-
-  // ===== Active nav on scroll =====
-  const sections = document.querySelectorAll(".section");
-  const navLinks = document.querySelectorAll(".nav-link");
-
-  const observer = "IntersectionObserver" in window ? new IntersectionObserver(
-    (entries) => {
-      entries.forEach((entry) => {
-        if (entry.isIntersecting) {
-          const id = entry.target.id;
-          navLinks.forEach((link) => {
-            link.classList.toggle("active", link.getAttribute("href") === `#${id}`);
-          });
-        }
-      });
-    },
-    { threshold: 0.4 }
-  ) : null;
-
-  if (observer) sections.forEach((s) => observer.observe(s));
-
-  // ===== Mobile nav (simple) =====
-  const toggle = document.querySelector(".nav-toggle");
-  const links = document.querySelector(".nav-links");
-
-  if (toggle && links) {
+  if (toggle && menu) {
     toggle.addEventListener("click", () => {
-      const open = links.style.display === "flex";
-      links.style.display = open ? "none" : "flex";
-      toggle.setAttribute("aria-expanded", String(!open));
-      toggle.setAttribute("aria-label", open ? "Open navigation" : "Close navigation");
-      if (!open) {
-        links.style.position = "absolute";
-        links.style.top = "100%";
-        links.style.right = "1.5rem";
-        links.style.flexDirection = "column";
-        links.style.background = "rgba(10,10,10,0.95)";
-        links.style.padding = "1.25rem";
-        links.style.border = "1px solid rgba(255,255,255,0.08)";
-        links.style.borderRadius = "8px";
-        links.style.gap = "1rem";
+      const isOpen = toggle.getAttribute("aria-expanded") === "true";
+      isOpen ? closeMenu() : openMenu();
+    });
+
+    menu.querySelectorAll("a").forEach((link) => {
+      link.addEventListener("click", closeMenu);
+    });
+
+    document.addEventListener("keydown", (event) => {
+      if (event.key === "Escape") {
+        closeMenu();
+        toggle.focus();
       }
     });
 
-    navLinks.forEach((link) => {
-      link.addEventListener("click", () => {
-        if (window.innerWidth <= 900) {
-          links.style.display = "none";
-          toggle.setAttribute("aria-expanded", "false");
-          toggle.setAttribute("aria-label", "Open navigation");
-        }
-      });
+    document.addEventListener("click", (event) => {
+      if (toggle.getAttribute("aria-expanded") !== "true") return;
+      if (!menu.contains(event.target) && !toggle.contains(event.target)) closeMenu();
     });
+
+    window.addEventListener("resize", () => {
+      if (window.innerWidth > 780) closeMenu();
+    }, { passive: true });
+  }
+
+  const year = document.getElementById("year");
+  if (year) year.textContent = String(new Date().getFullYear());
+
+  const sections = [...document.querySelectorAll("main section[id]")];
+  const links = [...document.querySelectorAll(".nav-link")];
+  if ("IntersectionObserver" in window && sections.length && links.length) {
+    const observer = new IntersectionObserver((entries) => {
+      entries.forEach((entry) => {
+        if (!entry.isIntersecting) return;
+        links.forEach((link) => {
+          const active = link.getAttribute("href") === "#" + entry.target.id;
+          link.classList.toggle("is-active", active);
+        });
+      });
+    }, { rootMargin: "-38% 0px -52% 0px", threshold: 0 });
+    sections.forEach((section) => observer.observe(section));
+  }
+
+  const portrait = document.querySelector(".hero-portrait");
+  if (portrait) {
+    portrait.addEventListener("error", () => {
+      const frame = portrait.closest(".portrait-frame");
+      if (frame) {
+        frame.classList.add("portrait-fallback");
+        portrait.remove();
+      }
+    }, { once: true });
   }
 })();
