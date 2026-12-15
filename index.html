@@ -1,102 +1,166 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Portfolio | Professional Contact</title>
-  <meta name="description" content="Fabrice IGIRANEZA — Entrepreneur & digital innovator. Founder of Altuvera · Kigali, Rwanda." />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#080a09" />
+  <meta name="color-scheme" content="dark" />
+  <title>Fabrice IGIRANEZA — Entrepreneur &amp; Digital Innovator</title>
+  <meta name="description" content="The professional portfolio of Fabrice IGIRANEZA, entrepreneur, digital innovator and founder of altuvera. Based in Kigali, Rwanda." />
+  <meta name="author" content="Fabrice IGIRANEZA" />
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="Fabrice IGIRANEZA — Entrepreneur &amp; Digital Innovator" />
+  <meta property="og:description" content="Entrepreneur, digital innovator and founder of altuvera. Based in Kigali, Rwanda." />
+  <meta property="og:url" content="https://fabrice-igiraneza.vercel.app/" />
+  <meta property="og:image" content="https://res.cloudinary.com/mcrxhhen/image/upload/c_fill,g_face,w_192,h_192,b_rgb:07110f,f_png,q_auto/v1797329529/ce0f3517ca896eac7772cadf4c67aa0d41/team/53e01752-e3fa-4f14-8faa-8dd5fa0f23ec-1797329528671-u2hvku.jpg" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <link rel="canonical" href="https://fabrice-igiraneza.vercel.app/" />
+  <link rel="icon" type="image/png" sizes="192x192" href="https://res.cloudinary.com/mcrxhhen/image/upload/c_fill,g_face,w_192,h_192,b_rgb:07110f,f_png,q_auto/v1797329529/ce0f3517ca896eac7772cadf4c67aa0d41/team/53e01752-e3fa-4f14-8faa-8dd5fa0f23ec-1797329528671-u2hvku.jpg" />
+  <link rel="apple-touch-icon" href="https://res.cloudinary.com/mcrxhhen/image/upload/c_fill,g_face,w_192,h_192,b_rgb:07110f,f_png,q_auto/v1797329529/ce0f3517ca896eac7772cadf4c67aa0d41/team/53e01752-e3fa-4f14-8faa-8dd5fa0f23ec-1797329528671-u2hvku.jpg" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=Playfair+Display:ital,wght@0,400;0,500;0,600;0,700;1,400;1,500&display=swap" rel="stylesheet" />
+  <link rel="preconnect" href="https://res.cloudinary.com" />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="styles.css" />
+  <link rel="manifest" href="site.webmanifest" />
 </head>
 <body>
-  <!-- LOADER -->
-  <div id="loader">
-    <div class="ld-sp"></div>
-    <div class="ld-num" id="ld-num">0</div>
-    <div class="ld-t">LOADING PORTFOLIO</div>
-    <div class="ld-b"><div class="ld-f" id="ld-f"></div></div>
+  <svg id="icon-library" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+    <symbol id="icon-arrow-up-right" viewBox="0 0 24 24"><path d="M7 17 17 7M7 7h10v10"/></symbol>
+    <symbol id="icon-arrow-right" viewBox="0 0 24 24"><path d="M5 12h14M12 5l7 7-7 7"/></symbol>
+    <symbol id="icon-arrow-left" viewBox="0 0 24 24"><path d="M19 12H5m7 7-7-7 7-7"/></symbol>
+    <symbol id="icon-mail" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></symbol>
+    <symbol id="icon-map-pin" viewBox="0 0 24 24"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/></symbol>
+    <symbol id="icon-instagram" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><path d="M17.5 6.5h.01"/></symbol>
+    <symbol id="icon-facebook" viewBox="0 0 24 24"><path d="M14 8h3V4h-3a5 5 0 0 0-5 5v3H6v4h3v4h4v-4h3l1-4h-4V9a1 1 0 0 1 1-1Z"/></symbol>
+    <symbol id="icon-whatsapp" viewBox="0 0 24 24"><path d="M20.2 11.8a8.2 8.2 0 0 1-12.1 7.1L4 20l1.1-4a8.2 8.2 0 1 1 15.1-4.2Z"/><path d="M9 8.5c.4 2.4 2.1 4.1 4.5 4.7l1.1-1.1 2.1 1c-.2 1.3-1.2 2.1-2.5 2.1-3.5-.1-6.9-3.5-6.9-6.9 0-1.2.8-2.2 2.1-2.4l1 2.1L9 8.5Z"/></symbol>
+    <symbol id="icon-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></symbol>
+    <symbol id="icon-briefcase" viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="14" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M3 12h18m-11 0v2h4v-2"/></symbol>
+    <symbol id="icon-spark" viewBox="0 0 24 24"><path d="m12 2 1.7 6.3L20 10l-6.3 1.7L12 18l-1.7-6.3L4 10l6.3-1.7L12 2Z"/><path d="m19 16 .8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8L19 16Z"/></symbol>
+  </svg>
+
+  <div id="loader" role="status" aria-live="polite">
+    <div class="loader-mark">FI</div>
+    <div class="loader-track"><span id="ld-f"></span></div>
+    <p class="loader-label">Preparing your experience <span id="ld-num">0</span></p>
   </div>
 
-  <!-- HERO VIEW -->
-  <section id="hero" class="view">
-    <div class="hero-left">
-      <div class="hero-time" id="clock">--:--:-- --</div>
-      <h1 class="hero-greet" id="greet">Good Afternoon,</h1>
-      <p class="hero-bio">
-        Welcome to my professional portfolio.<br />
-        I'm an entrepreneur & digital innovator.<br />
-        Founder of Altuvera · Kigali, Rwanda.
-      </p>
-      <div class="hero-socials">
-        <a href="https://www.facebook.com/" target="_blank" rel="noopener" class="soc" aria-label="Facebook">
-          <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><path d="M18 2h-3a5 5 0 0 0-5 5v3H7v4h3v8h4v-8h3l1-4h-4V7a1 1 0 0 1 1-1h3z"/></svg>
-        </a>
-        <a href="https://www.instagram.com/" target="_blank" rel="noopener" class="soc" aria-label="Instagram">
-          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="2" y="2" width="20" height="20" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1" fill="currentColor" stroke="none"/></svg>
-        </a>
-        <a href="https://wa.me/250792352409" target="_blank" rel="noopener" class="soc" aria-label="WhatsApp">
-          <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.148.297-.347.446-.52.149-.173.198-.347.297-.52.099-.149-.05-.347-.198-.496-.297-.149-.893-.44-1.784-1.22-.66-.585-1.105-1.307-1.233-1.529-.129-.223-.014-.343.109-.452.112-.109.248-.272.372-.408.124-.136.165-.223.248-.372.083-.149.042-.279-.021-.392-.063-.114-.595-1.436-.816-1.968-.215-.515-.434-.445-.595-.454-.155-.009-.332-.011-.51-.011-.178 0-.467.067-.711.334-.243.267-.928.906-.928 2.21 0 1.304.95 2.563 1.083 2.74.133.178 1.873 2.86 4.538 4.012.635.274 1.13.437 1.516.56.637.203 1.216.174 1.674.105.511-.076 1.577-.645 1.8-1.268.223-.623.223-1.157.156-1.268-.066-.111-.248-.178-.52-.327z"/><path d="M12 2C6.477 2 2 6.477 2 12c0 1.89.525 3.66 1.438 5.168L2 22l4.999-1.311A9.956 9.956 0 0 0 12 22c5.523 0 10-4.477 10-10S17.523 2 12 2zm0 18a8 8 0 0 1-4.265-1.222l-.306-.184-3.018.792.807-2.942-.198-.314A7.96 7.96 0 0 1 4 12a8 8 0 1 1 8 8z"/></svg>
-        </a>
-      </div>
-      <div class="hero-btns">
-        <a href="mailto:fabriceigiraneza36@gmail.com" class="btn btn-p">
-          GET IN TOUCH
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 2L11 13M22 2l-7 20-4-9-9-4 20-7z"/></svg>
-        </a>
-        <button type="button" class="btn btn-g" id="btn-learn">
-          LEARN MORE
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
-        </button>
-      </div>
-    </div>
+  <main>
+    <section id="hero" class="view is-active" aria-hidden="false">
+      <div class="page-frame">
+        <header class="topbar">
+          <a class="brand" href="#hero" aria-label="Fabrice IGIRANEZA home">
+            <span class="brand-mark">FI</span>
+            <span class="brand-name"><strong>Fabrice IGIRANEZA</strong><small>PERSONAL PORTFOLIO</small></span>
+          </a>
+          <div class="topbar-right">
+            <span class="availability"><span class="availability-dot"></span> Open to meaningful connections</span>
+            <a class="top-contact" href="mailto:fabriceigiraneza36@gmail.com" aria-label="Email Fabrice">
+              <svg class="icon"><use href="#icon-arrow-up-right"/></svg>
+            </a>
+          </div>
+        </header>
 
-    <div class="hero-right">
-      <div class="orb">
-        <div class="orb-ring"></div>
-        <div class="orb-core"></div>
-      </div>
-    </div>
-  </section>
+        <div class="hero-grid">
+          <div class="hero-copy">
+            <div class="eyebrow"><span class="eyebrow-rule"></span> ENTREPRENEURSHIP &amp; DIGITAL INNOVATION</div>
+            <p class="hero-time" id="clock">--:--:-- --</p>
+            <h1 class="hero-title"><span id="greet">Good afternoon,</span><span class="hero-name">I’m <em>Fabrice.</em></span></h1>
+            <p class="hero-role">Entrepreneur <span>·</span> Founder of <strong>altuvera</strong> <span>·</span> Digital innovator</p>
+            <p class="hero-description">I’m driven by curiosity, thoughtful ideas and the belief that technology can create meaningful experiences. I’m based in Kigali, Rwanda, and building with a perspective shaped by East Africa.</p>
 
-  <!-- ABOUT VIEW -->
-  <section id="about" class="view hidden">
-    <button type="button" class="back-btn" id="btn-back" aria-label="Back">
-      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
-    </button>
+            <div class="hero-actions">
+              <a class="button button-primary" href="mailto:fabriceigiraneza36@gmail.com">
+                <span>Let’s connect</span><svg class="icon"><use href="#icon-arrow-up-right"/></svg>
+              </a>
+              <button class="button button-secondary" id="btn-learn" type="button">
+                <span>Discover my story</span><svg class="icon"><use href="#icon-arrow-right"/></svg>
+              </button>
+            </div>
 
-    <div class="about-wrap">
-      <div class="about-card">
-        <div class="about-badge">
-          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
-          FOUNDER & CEO
+            <div class="social-links" aria-label="Social links">
+              <a class="social-link" href="https://www.instagram.com/" target="_blank" rel="noopener noreferrer" aria-label="Instagram"><svg class="icon"><use href="#icon-instagram"/></svg></a>
+              <a class="social-link" href="https://www.facebook.com/" target="_blank" rel="noopener noreferrer" aria-label="Facebook"><svg class="icon"><use href="#icon-facebook"/></svg></a>
+              <a class="social-link" href="https://wa.me/250792352409" target="_blank" rel="noopener noreferrer" aria-label="WhatsApp"><svg class="icon"><use href="#icon-whatsapp"/></svg></a>
+              <a class="social-link" href="mailto:fabriceigiraneza36@gmail.com" aria-label="Email"><svg class="icon"><use href="#icon-mail"/></svg></a>
+            </div>
+          </div>
+
+          <div class="hero-visual" aria-label="Portrait of Fabrice IGIRANEZA">
+            <div class="visual-orbit orbit-one"></div>
+            <div class="visual-orbit orbit-two"></div>
+            <div class="portrait-frame">
+              <img class="portrait-image" src="https://res.cloudinary.com/mcrxhhen/image/upload/c_fill,g_face,w_192,h_192,b_rgb:07110f,f_png,q_auto/v1797329529/ce0f3517ca896eac7772cadf4c67aa0d41/team/53e01752-e3fa-4f14-8faa-8dd5fa0f23ec-1797329528671-u2hvku.jpg" alt="Fabrice IGIRANEZA" fetchpriority="high" />
+              <div class="portrait-overlay"></div>
+              <div class="portrait-topline"><span>PROFILE</span><span>01 / 01</span></div>
+              <div class="portrait-caption"><span>FOUNDER &amp; CEO</span><strong>altuvera</strong></div>
+            </div>
+            <div class="location-card">
+              <span class="location-icon"><svg class="icon"><use href="#icon-map-pin"/></svg></span>
+              <span class="location-copy"><small>BASED IN</small><strong>Kigali, Rwanda</strong></span>
+              <span class="location-line"></span>
+            </div>
+            <span class="visual-coordinate">01 — PERSONAL PROFILE</span>
+          </div>
         </div>
-        <div class="about-photo">
-          <div class="photo-placeholder"></div>
-        </div>
-      </div>
 
-      <div class="about-content">
-        <div class="about-label">
-          <span class="dot"></span>
-          ABOUT ME
-        </div>
-        <h2 class="about-title">My Story & <em>Background</em></h2>
-        <p class="about-text">
-          I am a passionate entrepreneur and digital innovator based in East Africa.<br /><br />
-          As the founder of Altuvera, I lead a team dedicated to excellence.<br /><br />
-          My journey began with deep curiosity for technology and design.<br /><br />
-          Every project is driven by purpose, precision and passion.
-        </p>
-        <a href="https://www.altuverasafaris.com/" target="_blank" rel="noopener" class="btn btn-p">
-          VIEW MY COMPANY
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
-        </a>
+        <footer class="hero-footer">
+          <span>Building with intention.</span>
+          <span class="footer-right">KIGALI <i></i> EAST AFRICA</span>
+        </footer>
       </div>
-    </div>
-  </section>
+    </section>
 
-  <script src="script.js"></script>
+    <section id="about" class="view hidden" aria-hidden="true">
+      <div class="page-frame about-frame">
+        <header class="topbar">
+          <a class="brand" href="#hero" id="about-home" aria-label="Return to home">
+            <span class="brand-mark">FI</span>
+            <span class="brand-name"><strong>Fabrice IGIRANEZA</strong><small>PERSONAL PORTFOLIO</small></span>
+          </a>
+          <button class="top-contact back-control" id="btn-back" type="button" aria-label="Back to home">
+            <svg class="icon"><use href="#icon-arrow-left"/></svg><span>Back to home</span>
+          </button>
+        </header>
+
+        <div class="about-grid">
+          <div class="about-visual">
+            <div class="about-photo-frame">
+              <img class="portrait-image about-portrait" src="https://res.cloudinary.com/mcrxhhen/image/upload/c_fill,g_face,w_192,h_192,b_rgb:07110f,f_png,q_auto/v1797329529/ce0f3517ca896eac7772cadf4c67aa0d41/team/53e01752-e3fa-4f14-8faa-8dd5fa0f23ec-1797329528671-u2hvku.jpg" alt="Portrait of Fabrice IGIRANEZA" loading="lazy" />
+              <div class="about-photo-shade"></div>
+              <div class="about-photo-label"><span>F</span><span>FOUNDER / BUILDER</span></div>
+            </div>
+            <div class="about-side-note">CURIOUS BY NATURE. PURPOSEFUL BY DESIGN.</div>
+          </div>
+
+          <div class="about-copy">
+            <div class="eyebrow"><span class="eyebrow-rule"></span> A LITTLE ABOUT ME</div>
+            <h2 class="about-title">Ideas deserve <em>purpose.</em></h2>
+            <p class="about-lead">I’m Fabrice IGIRANEZA, an entrepreneur and digital innovator based in Kigali, Rwanda.</p>
+            <p class="about-paragraph">As the founder of altuvera, I’m focused on building a company and experiences shaped by curiosity, care and a commitment to doing things well. My interest in technology and design continues to influence how I approach problems, products and the people they serve.</p>
+            <p class="about-paragraph">I believe meaningful progress comes from clear thinking, consistent work and staying open to better possibilities.</p>
+
+            <div class="about-facts">
+              <div class="about-fact"><span class="fact-icon"><svg class="icon"><use href="#icon-briefcase"/></svg></span><span><small>ROLE</small><strong>Founder &amp; CEO</strong></span></div>
+              <div class="about-fact"><span class="fact-icon"><svg class="icon"><use href="#icon-map-pin"/></svg></span><span><small>LOCATION</small><strong>Kigali, Rwanda</strong></span></div>
+              <div class="about-fact"><span class="fact-icon"><svg class="icon"><use href="#icon-spark"/></svg></span><span><small>INTERESTS</small><strong>Technology &amp; innovation</strong></span></div>
+            </div>
+
+            <div class="about-actions">
+              <a class="button button-primary" href="https://www.altuverasafaris.com/" target="_blank" rel="noopener noreferrer"><span>Explore altuvera</span><svg class="icon"><use href="#icon-arrow-up-right"/></svg></a>
+              <a class="text-link" href="mailto:fabriceigiraneza36@gmail.com">Get in touch <svg class="icon"><use href="#icon-arrow-up-right"/></svg></a>
+            </div>
+          </div>
+        </div>
+
+        <footer class="about-footer">
+          <span>© <span id="year">2026</span> Fabrice IGIRANEZA</span>
+          <span>Made with intention <i></i> Kigali, Rwanda</span>
+        </footer>
+      </div>
+    </section>
+  </main>
+
+  <script src="script.js" defer></script>
 </body>
 </html>
