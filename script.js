@@ -1,76 +1,69 @@
 (() => {
-  "use strict";
+  const loader = document.getElementById('loader');
+  const ldNum = document.getElementById('ld-num');
+  const ldF = document.getElementById('ld-f');
+  const hero = document.getElementById('hero');
+  const about = document.getElementById('about');
+  const clock = document.getElementById('clock');
+  const greet = document.getElementById('greet');
+  const btnLearn = document.getElementById('btn-learn');
+  const btnBack = document.getElementById('btn-back');
 
-  const toggle = document.querySelector(".menu-toggle");
-  const menu = document.querySelector("#primary-nav");
+  // Loader
+  let progress = 0;
+  const duration = 1600;
+  const start = performance.now();
 
-  const closeMenu = () => {
-    if (!toggle || !menu) return;
-    toggle.setAttribute("aria-expanded", "false");
-    toggle.setAttribute("aria-label", "Open navigation");
-    menu.classList.remove("is-open");
-  };
+  function tick(now) {
+    const t = Math.min(1, (now - start) / duration);
+    progress = Math.round(t * 100);
+    ldNum.textContent = progress;
+    ldF.style.width = progress + '%';
+    if (t < 1) {
+      requestAnimationFrame(tick);
+    } else {
+      setTimeout(() => {
+        loader.classList.add('done');
+      }, 200);
+    }
+  }
+  requestAnimationFrame(tick);
 
-  const openMenu = () => {
-    if (!toggle || !menu) return;
-    toggle.setAttribute("aria-expanded", "true");
-    toggle.setAttribute("aria-label", "Close navigation");
-    menu.classList.add("is-open");
-  };
+  // Clock + greeting
+  function updateTime() {
+    const now = new Date();
+    const h = now.getHours();
+    const m = String(now.getMinutes()).padStart(2, '0');
+    const s = String(now.getSeconds()).padStart(2, '0');
+    const period = h >= 12 ? 'PM' : 'AM';
+    const h12 = h % 12 || 12;
+    clock.textContent = `${h12}:${m}:${s} ${period}`;
 
-  if (toggle && menu) {
-    toggle.addEventListener("click", () => {
-      const isOpen = toggle.getAttribute("aria-expanded") === "true";
-      isOpen ? closeMenu() : openMenu();
-    });
+    let g = 'Good Day';
+    if (h < 12) g = 'Good Morning';
+    else if (h < 17) g = 'Good Afternoon';
+    else if (h < 21) g = 'Good Evening';
+    else g = 'Good Night';
+    greet.textContent = g + ',';
+  }
+  updateTime();
+  setInterval(updateTime, 1000);
 
-    menu.querySelectorAll("a").forEach((link) => {
-      link.addEventListener("click", closeMenu);
-    });
-
-    document.addEventListener("keydown", (event) => {
-      if (event.key === "Escape") {
-        closeMenu();
-        toggle.focus();
-      }
-    });
-
-    document.addEventListener("click", (event) => {
-      if (toggle.getAttribute("aria-expanded") !== "true") return;
-      if (!menu.contains(event.target) && !toggle.contains(event.target)) closeMenu();
-    });
-
-    window.addEventListener("resize", () => {
-      if (window.innerWidth > 780) closeMenu();
-    }, { passive: true });
+  // View switching
+  function showAbout() {
+    hero.classList.add('hidden');
+    about.classList.remove('hidden');
+  }
+  function showHero() {
+    about.classList.add('hidden');
+    hero.classList.remove('hidden');
   }
 
-  const year = document.getElementById("year");
-  if (year) year.textContent = String(new Date().getFullYear());
+  btnLearn.addEventListener('click', showAbout);
+  btnBack.addEventListener('click', showHero);
 
-  const sections = [...document.querySelectorAll("main section[id]")];
-  const links = [...document.querySelectorAll(".nav-link")];
-  if ("IntersectionObserver" in window && sections.length && links.length) {
-    const observer = new IntersectionObserver((entries) => {
-      entries.forEach((entry) => {
-        if (!entry.isIntersecting) return;
-        links.forEach((link) => {
-          const active = link.getAttribute("href") === "#" + entry.target.id;
-          link.classList.toggle("is-active", active);
-        });
-      });
-    }, { rootMargin: "-38% 0px -52% 0px", threshold: 0 });
-    sections.forEach((section) => observer.observe(section));
-  }
-
-  const portrait = document.querySelector(".hero-portrait");
-  if (portrait) {
-    portrait.addEventListener("error", () => {
-      const frame = portrait.closest(".portrait-frame");
-      if (frame) {
-        frame.classList.add("portrait-fallback");
-        portrait.remove();
-      }
-    }, { once: true });
-  }
+  // Keyboard
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') showHero();
+  });
 })();
