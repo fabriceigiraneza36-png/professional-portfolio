@@ -84,6 +84,8 @@
     toggle.addEventListener("click", () => {
       const open = links.style.display === "flex";
       links.style.display = open ? "none" : "flex";
+      toggle.setAttribute("aria-expanded", String(!open));
+      toggle.setAttribute("aria-label", open ? "Open navigation" : "Close navigation");
       if (!open) {
         links.style.position = "absolute";
         links.style.top = "100%";
@@ -101,6 +103,8 @@
       link.addEventListener("click", () => {
         if (window.innerWidth <= 900) {
           links.style.display = "none";
+          toggle.setAttribute("aria-expanded", "false");
+          toggle.setAttribute("aria-label", "Open navigation");
         }
       });
     });
