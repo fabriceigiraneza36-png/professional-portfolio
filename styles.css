@@ -48,6 +48,7 @@ img {
 
 /* ===== Loader ===== */
 .loader {
+  animation: loader-fallback 0.65s 2.2s ease forwards;
   position: fixed;
   inset: 0;
   z-index: 9999;
@@ -602,5 +603,15 @@ a.contact-card:hover {
 
   .hero-actions {
     flex-direction: column;
+  }
+}
+
+
+/* Fail-safe: never leave the site covered by a loader if JavaScript fails. */
+@keyframes loader-fallback {
+  to {
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
   }
 }

@@ -60,7 +60,7 @@
   const sections = document.querySelectorAll(".section");
   const navLinks = document.querySelectorAll(".nav-link");
 
-  const observer = new IntersectionObserver(
+  const observer = "IntersectionObserver" in window ? new IntersectionObserver(
     (entries) => {
       entries.forEach((entry) => {
         if (entry.isIntersecting) {
@@ -72,9 +72,9 @@
       });
     },
     { threshold: 0.4 }
-  );
+  ) : null;
 
-  sections.forEach((s) => observer.observe(s));
+  if (observer) sections.forEach((s) => observer.observe(s));
 
   // ===== Mobile nav (simple) =====
   const toggle = document.querySelector(".nav-toggle");
