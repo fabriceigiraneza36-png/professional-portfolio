@@ -61,9 +61,9 @@
     },
     {
       title: "Contact & social links",
-      description: "These values update the email, WhatsApp and social buttons across the public portfolio.",
+      description: "These values update the email, WhatsApp and social buttons across the portfolio.",
       fields: [
-        { key: "email", label: "Public contact email", type: "email" },
+        { key: "email", label: "Contact email", type: "email" },
         { key: "whatsappNumber", label: "WhatsApp number with country code", type: "tel", hint: "Digits only; include the country code, for example 2507…" },
         { key: "instagramUrl", label: "Instagram profile URL", type: "url" },
         { key: "facebookUrl", label: "Facebook profile URL", type: "url" },
@@ -72,7 +72,8 @@
         { key: "aboutContactLabel", label: "Email contact button label", type: "text" },
         { key: "aboutWhatsappLabel", label: "WhatsApp contact button label", type: "text" }
       ]
-    },  ];
+    }
+  ];
   const defaultContent = {
     personName: "Fabrice IGIRANEZA",
     brandSubtitle: "PERSONAL PORTFOLIO",
