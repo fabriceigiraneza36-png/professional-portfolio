@@ -1,14 +1,15 @@
 # Professional Portfolio — Fabrice IGIRANEZA
 
-Responsive personal portfolio with a private, database-backed Portfolio Studio. Production and preview deployments require Vercel team sign-in.
+Responsive personal portfolio with a private, database-backed Portfolio Studio. The public website is open to visitors; Vercel deployment sign-in protection is disabled.
 
 ## Private website and studio
 
-- Preferred production address: https://fabrice-igiraneza.vercel.app
-- Alternate production address: https://fabrice36.vercel.app
-- Management studio: https://fabrice-igiraneza.vercel.app/admin
+- Preferred public address: https://portfolio.altuverasafaris.com
+- Direct Vercel fallback: https://fabrice-igiraneza.vercel.app
+- Alternate Vercel fallback: https://fabrice36.vercel.app
+- Management studio: https://portfolio.altuverasafaris.com/admin
 
-Both hostnames are attached to the same Vercel production project. The portfolio's management studio is separate from Altuvera Admin.
+The public hostname is served through a Cloudflare Worker edge proxy, which forwards requests to the Vercel production alias. This provides an alternate visitor-to-edge network path while retaining Vercel as the application origin. The Worker source is tracked at `cloudflare/portfolio-edge/worker.js`. The portfolio's management studio is separate from Altuvera Admin.
 
 ## What can be managed
 
