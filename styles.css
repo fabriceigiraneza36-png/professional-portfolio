@@ -373,3 +373,47 @@ img { display: block; max-width: 100%; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
 }
+
+/* A more deliberate motion system for the public portfolio */
+.loader-mark { position: relative; overflow: hidden; padding: 9px; }
+.loader-mark img { position: relative; z-index: 1; width: 100%; height: 100%; object-fit: contain; animation: loader-image-arrive .65s var(--ease) both; }
+.loader-mark img[hidden] { display: none; }
+.loader-mark #loader-fallback { position: relative; z-index: 1; }
+.orbit-one { animation: orbit-drift 34s linear infinite; }
+.orbit-two { animation: orbit-drift-reverse 46s linear infinite; }
+.portrait-overlay::after {
+  position: absolute; inset: -30% -70%; content: "";
+  background: linear-gradient(105deg, transparent 42%, rgba(255,255,255,.075) 49%, transparent 56%);
+  transform: translateX(-58%) rotate(8deg);
+  animation: portrait-sheen 9s ease-in-out 1.4s infinite;
+}
+.social-link .icon { transition: transform .35s var(--ease), stroke-width .25s ease; }
+.social-link:hover .icon { transform: scale(1.12) rotate(-5deg); stroke-width: 1.9; }
+.location-icon .icon, .fact-icon .icon { transition: transform .35s var(--ease); }
+.location-card:hover .location-icon .icon, .about-fact:hover .fact-icon .icon { transform: translateY(-2px) scale(1.08); }
+body.is-ready #hero.is-active .hero-copy > * { animation: content-arrive .72s var(--ease) both; }
+body.is-ready #hero.is-active .hero-copy > *:nth-child(1) { animation-delay: .06s; }
+body.is-ready #hero.is-active .hero-copy > *:nth-child(2) { animation-delay: .12s; }
+body.is-ready #hero.is-active .hero-copy > *:nth-child(3) { animation-delay: .18s; }
+body.is-ready #hero.is-active .hero-copy > *:nth-child(4) { animation-delay: .25s; }
+body.is-ready #hero.is-active .hero-copy > *:nth-child(5) { animation-delay: .32s; }
+body.is-ready #hero.is-active .hero-copy > *:nth-child(6) { animation-delay: .39s; }
+body.is-ready #hero.is-active .hero-visual { animation: visual-arrive .95s var(--ease) both; }
+body.is-ready #about.is-active .about-visual { animation: visual-arrive .85s var(--ease) both; }
+body.is-ready #about.is-active .about-copy { animation: content-arrive .85s var(--ease) .12s both; }
+.button-primary { box-shadow: 0 10px 32px rgba(201,230,160,.1), inset 0 1px rgba(255,255,255,.24); }
+.button-primary:active, .button-secondary:active, .social-link:active { transform: scale(.97); }
+@keyframes content-arrive { from { opacity: 0; transform: translateY(17px); filter: blur(4px); } to { opacity: 1; transform: translateY(0); filter: blur(0); } }
+@keyframes visual-arrive { from { opacity: 0; transform: translate3d(0,22px,0) scale(.965); filter: blur(5px); } to { opacity: 1; transform: translate3d(0,0,0) scale(1); filter: blur(0); } }
+@keyframes loader-image-arrive { from { opacity: 0; transform: scale(.84) rotate(-7deg); } to { opacity: 1; transform: scale(1) rotate(0); } }
+@keyframes orbit-drift { from { transform: rotate(-13deg); } to { transform: rotate(347deg); } }
+@keyframes orbit-drift-reverse { from { transform: rotate(18deg); } to { transform: rotate(-342deg); } }
+@keyframes portrait-sheen { 0%, 52% { transform: translateX(-58%) rotate(8deg); opacity: 0; } 60% { opacity: 1; } 82%, 100% { transform: translateX(58%) rotate(8deg); opacity: 0; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .orbit-one, .orbit-two, .portrait-overlay::after { animation: none !important; }
+  body.is-ready #hero.is-active .hero-copy > *, body.is-ready #hero.is-active .hero-visual,
+  body.is-ready #about.is-active .about-visual, body.is-ready #about.is-active .about-copy {
+    animation: none !important; opacity: 1 !important; transform: none !important; filter: none !important;
+  }
+}

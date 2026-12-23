@@ -14,15 +14,16 @@
   <meta property="og:url" content="https://fabrice-igiraneza.vercel.app/" />
   <meta property="og:image" content="https://res.cloudinary.com/mcrxhhen/image/upload/c_fill,g_face,w_1000,h_1200,b_rgb:080a09,f_auto,q_auto/v1797329529/ce0f3517ca896eac7772cadf4c67aa0d41/team/53e01752-e3fa-4f14-8faa-8dd5fa0f23ec-1797329528671-u2hvku.jpg" />
   <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:image" content="https://res.cloudinary.com/mcrxhhen/image/upload/c_fill,g_face,w_1000,h_1200,b_rgb:080a09,f_auto,q_auto/v1797329529/ce0f3517ca896eac7772cadf4c67aa0d41/team/53e01752-e3fa-4f14-8faa-8dd5fa0f23ec-1797329528671-u2hvku.jpg" />
   <link rel="canonical" href="https://fabrice-igiraneza.vercel.app/" />
-  <link rel="icon" type="image/png" sizes="192x192" href="https://res.cloudinary.com/mcrxhhen/image/upload/c_fill,g_face,w_192,h_192,b_rgb:07110f,f_png,q_auto/v1797329529/ce0f3517ca896eac7772cadf4c67aa0d41/team/53e01752-e3fa-4f14-8faa-8dd5fa0f23ec-1797329528671-u2hvku.jpg" />
-  <link rel="apple-touch-icon" href="https://res.cloudinary.com/mcrxhhen/image/upload/c_fill,g_face,w_192,h_192,b_rgb:07110f,f_png,q_auto/v1797329529/ce0f3517ca896eac7772cadf4c67aa0d41/team/53e01752-e3fa-4f14-8faa-8dd5fa0f23ec-1797329528671-u2hvku.jpg" />
+  <link id="site-favicon" rel="icon" type="image/png" sizes="192x192" href="https://res.cloudinary.com/mcrxhhen/image/upload/c_fill,g_face,w_192,h_192,b_rgb:07110f,f_png,q_auto/v1797329529/ce0f3517ca896eac7772cadf4c67aa0d41/team/53e01752-e3fa-4f14-8faa-8dd5fa0f23ec-1797329528671-u2hvku.jpg" />
+  <link id="site-apple-icon" rel="apple-touch-icon" href="https://res.cloudinary.com/mcrxhhen/image/upload/c_fill,g_face,w_192,h_192,b_rgb:07110f,f_png,q_auto/v1797329529/ce0f3517ca896eac7772cadf4c67aa0d41/team/53e01752-e3fa-4f14-8faa-8dd5fa0f23ec-1797329528671-u2hvku.jpg" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link rel="preconnect" href="https://res.cloudinary.com" />
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="styles.css" />
-  <link rel="manifest" href="site.webmanifest" />
+  <link rel="manifest" href="/api/manifest" />
 </head>
 <body>
   <svg id="icon-library" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
@@ -40,7 +41,7 @@
   </svg>
 
   <div id="loader" role="status" aria-live="polite">
-    <div class="loader-mark">FI</div>
+    <div class="loader-mark" id="loader-mark"><span id="loader-fallback">FI</span><img id="loader-image" alt="" decoding="async" hidden /></div>
     <div class="loader-track"><span id="ld-f"></span></div>
     <p class="loader-label">Preparing your experience <span id="ld-num">0</span></p>
   </div>
@@ -90,7 +91,7 @@
             <div class="visual-orbit orbit-one"></div>
             <div class="visual-orbit orbit-two"></div>
             <div class="portrait-frame">
-              <img class="portrait-image" src="https://res.cloudinary.com/mcrxhhen/image/upload/c_fill,g_face,w_1000,h_1200,b_rgb:080a09,f_auto,q_auto/v1797329529/ce0f3517ca896eac7772cadf4c67aa0d41/team/53e01752-e3fa-4f14-8faa-8dd5fa0f23ec-1797329528671-u2hvku.jpg" alt="Fabrice IGIRANEZA" fetchpriority="high" />
+              <img class="portrait-image" data-site-asset="hero-portrait" src="https://res.cloudinary.com/mcrxhhen/image/upload/c_fill,g_face,w_1000,h_1200,b_rgb:080a09,f_auto,q_auto/v1797329529/ce0f3517ca896eac7772cadf4c67aa0d41/team/53e01752-e3fa-4f14-8faa-8dd5fa0f23ec-1797329528671-u2hvku.jpg" alt="Fabrice IGIRANEZA" fetchpriority="high" />
               <div class="portrait-overlay"></div>
               <div class="portrait-topline"><span>PROFILE</span><span>01 / 01</span></div>
               <div class="portrait-caption"><span>FOUNDER &amp; CEO</span><strong>altuvera</strong></div>
@@ -126,7 +127,7 @@
         <div class="about-grid">
           <div class="about-visual">
             <div class="about-photo-frame">
-              <img class="portrait-image about-portrait" src="https://res.cloudinary.com/mcrxhhen/image/upload/c_fill,g_face,w_1000,h_1200,b_rgb:080a09,f_auto,q_auto/v1797329529/ce0f3517ca896eac7772cadf4c67aa0d41/team/53e01752-e3fa-4f14-8faa-8dd5fa0f23ec-1797329528671-u2hvku.jpg" alt="Portrait of Fabrice IGIRANEZA" loading="lazy" />
+              <img class="portrait-image about-portrait" data-site-asset="about-portrait" src="https://res.cloudinary.com/mcrxhhen/image/upload/c_fill,g_face,w_1000,h_1200,b_rgb:080a09,f_auto,q_auto/v1797329529/ce0f3517ca896eac7772cadf4c67aa0d41/team/53e01752-e3fa-4f14-8faa-8dd5fa0f23ec-1797329528671-u2hvku.jpg" alt="Portrait of Fabrice IGIRANEZA" loading="lazy" />
               <div class="about-photo-shade"></div>
               <div class="about-photo-label"><span>F</span><span>FOUNDER / BUILDER</span></div>
             </div>

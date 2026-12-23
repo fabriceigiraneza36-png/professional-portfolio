@@ -1,46 +1,45 @@
 # Professional Portfolio — Fabrice IGIRANEZA
 
-Elegant dark-themed personal portfolio for **Fabrice IGIRANEZA**, founder of Altuvera.
+Private, responsive personal portfolio with a dedicated database-backed image management studio.
 
-Inspired by modern minimalist portfolio design with:
+## Public website
+- Production: https://fabrice36.vercel.app
+- Portfolio Studio: https://fabrice36.vercel.app/admin
 
-- Time-aware greeting (Good Morning / Afternoon / Evening)
-- Smooth loading sequence
-- Hero, About, Work & Contact sections
-- Fully responsive layout
-- Clean typography (Cormorant Garamond + Inter)
+## Portfolio Studio
+The private studio is part of this portfolio project. It is **not** the Altuvera admin application.
 
-## Live Preview
+The administrator can replace and reset:
+- Homepage hero portrait
+- About-page portrait
+- Opening loader image / logo
+- Browser favicon and mobile home-screen icon
 
-Open `index.html` in a browser, or deploy to any static host:
+The social-sharing preview automatically follows the homepage portrait. Uploaded image bytes are persisted in the portfolio's dedicated Neon PostgreSQL database. The portfolio API serves each saved image, so changes appear on the public website without a new deployment. Images are optimized in the browser before upload and limited to 3 MB each.
 
-- **Vercel** / **Netlify** / **GitHub Pages** / **EdgeOne Pages**
+### First administrator setup
+1. Open `/admin` on the production portfolio.
+2. On the first visit, enter the one-time setup token, your administrator email, and a unique password of at least 12 characters.
+3. Use that email and password for later sign-ins.
 
-## Deploy
+The first-admin setup is one-time. The database enforces a single portfolio administrator. Sessions are signed, HTTP-only, Secure, and expire after 12 hours.
 
-### GitHub Pages
-1. Go to repository **Settings → Pages**
-2. Source: Deploy from branch `main` / root
-3. Save — your site will be live shortly
+### Environment variables
+The Vercel project uses server-only sensitive variables:
+- `PORTFOLIO_DATABASE_URL`
+- `PORTFOLIO_CMS_SESSION_SECRET`
+- `PORTFOLIO_CMS_SETUP_TOKEN`
 
-### Vercel
-```bash
-npx vercel
-```
+They are independent of Altuvera's backend and database.
 
-### Netlify
-Drag the folder into [app.netlify.com/drop](https://app.netlify.com/drop) or connect the repo.
+## Technology
+- Static HTML, CSS and browser JavaScript
+- Vercel serverless API routes for authentication and image delivery
+- Dedicated Neon PostgreSQL database for image bytes and administrator credentials
+- `@neondatabase/serverless`
 
-## Customize
-
-- Update social links and contact details in `index.html`
-- Adjust colors in `styles.css` (`:root` variables)
-- Replace placeholder content with your real story, projects, and media
-
-## Tech
-
-Pure HTML · CSS · Vanilla JS — zero dependencies, fast load.
+Pushes to `main` trigger production deployments through the connected Vercel project.
 
 ---
 
-© Fabrice IGIRANEZA · Founder of Altuvera · Kigali, Rwanda
+© Fabrice IGIRANEZA · Kigali, Rwanda

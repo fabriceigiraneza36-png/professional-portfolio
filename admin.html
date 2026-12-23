@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#090d0b" />
+  <meta name="robots" content="noindex,nofollow,noarchive" />
+  <title>Portfolio Studio — Fabrice IGIRANEZA</title>
+  <meta name="description" content="Private image management for the Fabrice IGIRANEZA portfolio." />
+  <link rel="icon" href="/favicon.ico" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/admin.css" />
+  <script src="/admin.js" defer></script>
+</head>
+<body class="admin-page">
+  <div class="auth-view" id="auth-view">
+    <a class="studio-brand" href="/" aria-label="Return to portfolio">
+      <span class="studio-mark">FI</span>
+      <span><strong>Fabrice IGIRANEZA</strong><small>PORTFOLIO STUDIO</small></span>
+    </a>
+    <section class="auth-card">
+      <div class="auth-kicker"><span></span> PRIVATE MANAGEMENT</div>
+      <h1 id="auth-title">Welcome back.</h1>
+      <p class="auth-copy" id="auth-copy">Sign in to manage the images that appear across your portfolio.</p>
+      <form id="login-form" class="auth-form" hidden>
+        <label>Email address<input type="email" name="email" autocomplete="username" required placeholder="you@example.com" /></label>
+        <label>Password<input type="password" name="password" autocomplete="current-password" required placeholder="Your password" /></label>
+        <button class="primary-button" type="submit"><span>Sign in to studio</span><span class="button-arrow">↗</span></button>
+      </form>
+      <form id="setup-form" class="auth-form" hidden>
+        <label>One-time setup token<input type="password" name="setupToken" autocomplete="off" required placeholder="Enter your private setup token" /></label>
+        <label>Administrator email<input type="email" name="email" autocomplete="email" required placeholder="you@example.com" /></label>
+        <label>Create password<input type="password" name="password" autocomplete="new-password" minlength="12" required placeholder="At least 12 characters" /></label>
+        <label>Confirm password<input type="password" name="confirmPassword" autocomplete="new-password" minlength="12" required placeholder="Repeat your password" /></label>
+        <button class="primary-button" type="submit"><span>Create administrator account</span><span class="button-arrow">↗</span></button>
+      </form>
+      <p class="auth-status" id="auth-status" role="status" aria-live="polite"></p>
+      <div class="auth-foot"><span class="secure-dot"></span> Private access · Encrypted session · Database-backed</div>
+    </section>
+    <p class="auth-bottom">Your portfolio. Your visual identity. Your control.</p>
+  </div>
+
+  <div class="studio-shell" id="studio-shell" hidden>
+    <aside class="studio-sidebar">
+      <a class="studio-brand" href="/" aria-label="Return to portfolio">
+        <span class="studio-mark">FI</span>
+        <span><strong>Fabrice IGIRANEZA</strong><small>PORTFOLIO STUDIO</small></span>
+      </a>
+      <div class="sidebar-label">WORKSPACE</div>
+      <a class="side-link active" href="#images"><span class="side-symbol">▧</span> Image library</a>
+      <a class="side-link" href="/" target="_blank" rel="noopener"><span class="side-symbol">↗</span> View live portfolio</a>
+      <div class="sidebar-bottom">
+        <div class="db-indicator"><span></span><div><strong>Database connected</strong><small>Images stored in PostgreSQL</small></div></div>
+        <div class="sidebar-user"><span class="user-avatar">FI</span><div><strong id="admin-email">Administrator</strong><small>Portfolio owner</small></div></div>
+        <button type="button" class="logout-button" id="logout-button"><span>↪</span> Sign out</button>
+      </div>
+    </aside>
+
+    <main class="studio-main" id="images">
+      <header class="studio-topbar">
+        <div><span class="topbar-overline">PORTFOLIO / CONTENT</span><h1>Image library</h1></div>
+        <a class="view-site" href="/" target="_blank" rel="noopener">Open portfolio <span>↗</span></a>
+      </header>
+
+      <section class="welcome-panel">
+        <div class="welcome-copy">
+          <span class="panel-eyebrow">VISUAL CONTROL CENTER</span>
+          <h2>Every image.<br /><em>One place.</em></h2>
+          <p>Replace the home and about portraits, the opening loader image and the site icon. The social preview follows the homepage portrait. Saved images are stored in your portfolio database and appear on the public site automatically.</p>
+        </div>
+        <div class="welcome-art" aria-hidden="true"><span class="art-orbit orbit-a"></span><span class="art-orbit orbit-b"></span><span class="art-core">FI</span><span class="art-caption">F / 01</span></div>
+      </section>
+
+      <section class="library-heading">
+        <div><span class="section-overline">SITE ASSETS</span><h2>Managed images <span id="asset-count">04</span></h2></div>
+        <p>Choose an image, preview it, then save your change.</p>
+      </section>
+
+      <div class="asset-grid" id="asset-grid">
+        <div class="loading-card"><span class="loading-spinner"></span>Loading image library</div>
+      </div>
+
+      <footer class="studio-footer"><span>© <span id="studio-year"></span> Fabrice IGIRANEZA</span><span>Portfolio Studio <i></i> Private management</span></footer>
+      <p class="studio-status" id="studio-status" role="status" aria-live="polite"></p>
+    </main>
+  </div>
+</body>
+</html>
