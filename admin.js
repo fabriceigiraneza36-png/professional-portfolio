@@ -72,16 +72,7 @@
         { key: "aboutContactLabel", label: "Email contact button label", type: "text" },
         { key: "aboutWhatsappLabel", label: "WhatsApp contact button label", type: "text" }
       ]
-    },
-    {
-      title: "Search & sharing",
-      description: "The page title and description used by browsers and search previews.",
-      fields: [
-        { key: "siteTitle", label: "Website title", type: "text" },
-        { key: "siteDescription", label: "Website description", type: "textarea", rows: 3 }
-      ]
-    }
-  ];
+    },  ];
   const defaultContent = {
     personName: "Fabrice IGIRANEZA",
     brandSubtitle: "PERSONAL PORTFOLIO",
@@ -117,9 +108,7 @@
     email: "fabriceigiraneza36@gmail.com",
     whatsappNumber: "250792352409",
     instagramUrl: "https://www.instagram.com/",
-    facebookUrl: "https://www.facebook.com/",
-    siteTitle: "Fabrice IGIRANEZA — Entrepreneur & Digital Innovator",
-    siteDescription: "The professional portfolio of Fabrice IGIRANEZA, entrepreneur, digital innovator and founder of altuvera. Based in Kigali, Rwanda."
+    facebookUrl: "https://www.facebook.com/"
   };
   const fallbacks = {
     "hero-portrait": "https://res.cloudinary.com/mcrxhhen/image/upload/c_fill,g_face,w_1000,h_1200,b_rgb:080a09,f_auto,q_auto/v1797329529/ce0f3517ca896eac7772cadf4c67aa0d41/team/53e01752-e3fa-4f14-8faa-8dd5fa0f23ec-1797329528671-u2hvku.jpg",
@@ -488,8 +477,7 @@
         const input = document.createElement(field.type === "textarea" ? "textarea" : "input");
         input.name = field.key;
         input.id = "field-" + field.key;
-        input.maxLength = field.key === "siteDescription" ? 260 :
-          field.key === "aboutParagraph1" ? 700 : field.type === "textarea" ? 520 : 240;
+        input.maxLength = field.key === "aboutParagraph1" ? 700 : field.type === "textarea" ? 520 : 240;
         if (field.type !== "textarea") input.type = field.type || "text";
         else input.rows = field.rows || 3;
         input.value = content[field.key] == null ? "" : String(content[field.key]);
