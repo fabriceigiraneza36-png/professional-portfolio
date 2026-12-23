@@ -280,8 +280,40 @@
     event.preventDefault();
     setView(false, "right");
   });
+  const storyNav = document.getElementById("nav-story");
+  if (storyNav) storyNav.addEventListener("click", () => setView(true, "left"));
+
+  function openPrivateStudio() {
+    window.location.assign("/admin");
+  }
+
   document.addEventListener("keydown", (event) => {
-    if (event.key === "Escape" && about && about.classList.contains("is-active")) setView(false, "right");
+    if (event.key === "Escape" && about && about.classList.contains("is-active")) {
+      setView(false, "right");
+    }
+    const editing = event.target && event.target.closest &&
+      event.target.closest("input, textarea, select, [contenteditable='true']");
+    if (!editing && event.altKey && event.shiftKey && !event.ctrlKey && !event.metaKey &&
+        String(event.key).toLowerCase() === "l") {
+      event.preventDefault();
+      openPrivateStudio();
+    }
+  });
+
+  document.querySelectorAll(".brand-mark").forEach((mark) => {
+    let taps = 0;
+    let resetTimer = 0;
+    mark.addEventListener("click", (event) => {
+      taps += 1;
+      window.clearTimeout(resetTimer);
+      if (taps >= 5) {
+        event.preventDefault();
+        event.stopPropagation();
+        openPrivateStudio();
+        return;
+      }
+      resetTimer = window.setTimeout(() => { taps = 0; }, 1800);
+    });
   });
 
   setupSwipeNavigation(hero, "left");
