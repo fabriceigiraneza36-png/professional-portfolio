@@ -59,3 +59,12 @@ Pushes to `main` trigger production deployments through the connected Vercel pro
 ---
 
 © Fabrice IGIRANEZA · Kigali, Rwanda
+
+
+## Quick access to the private studio
+
+- Desktop: press **Alt + Shift + L** (Option + Shift + L on Mac) while the public portfolio page is focused.
+- Mobile: tap the **FI** monogram in the top-left corner five times in quick succession.
+- Direct route: https://portfolio.altuverasafaris.com/admin
+
+The public portfolio remains open to visitors; these shortcuts only open the separate private studio login.
