@@ -1,8 +1,8 @@
 # Professional Portfolio — Fabrice IGIRANEZA
 
-Responsive personal portfolio with a private, database-backed Portfolio Studio.
+Responsive personal portfolio with a private, database-backed Portfolio Studio. Production and preview deployments require Vercel team sign-in.
 
-## Live website and studio
+## Private website and studio
 
 - Preferred production address: https://fabrice-igiraneza.vercel.app
 - Alternate production address: https://fabrice36.vercel.app
@@ -21,9 +21,9 @@ Both hostnames are attached to the same Vercel production project. The portfolio
 Image bytes are stored in the portfolio's dedicated Neon PostgreSQL database. Images are optimized in the browser before upload and limited to 3 MB each. The social-sharing image follows the homepage portrait.
 
 ### Website content
-The studio can edit the homepage name, role, eyebrow, biography, CTA labels, location, portrait caption and footer; the full About-page biography and profile facts; public email, WhatsApp number, Instagram and Facebook URLs; the About-page destination link; and SEO title and description.
+The studio can edit the homepage name, role, eyebrow, biography, CTA labels, location, portrait caption and footer; the full About-page biography and profile facts; public email, WhatsApp number, Instagram and Facebook URLs; the About-page destination link; .
 
-Content changes are saved to PostgreSQL and loaded by the public portfolio without a deployment.
+Content changes are saved to PostgreSQL and loaded by the portfolio without a deployment. Search-engine and social-preview metadata have been removed; all routes return a no-index directive.
 
 ## Administrator setup
 
