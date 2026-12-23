@@ -1,7 +1,7 @@
 "use strict";
 
 const { getSql, send, getSession, sameOrigin } = require("../lib/cms.js");
-const { DEFAULT_CONTENT, cleanContent } = require("../lib/content.js");
+const { cleanContent } = require("../lib/content.js");
 
 module.exports = async function handler(req, res) {
   try {
