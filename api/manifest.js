@@ -22,14 +22,14 @@ module.exports = async function handler(req, res) {
     const iconType = custom ? rows[0].content_type : "image/png";
     const manifest = {
       id: "/",
-      name: "Fabrice IGIRANEZA — Founder of altuvera",
+      name: "Fabrice IGIRANEZA — Founder & Managing Director, Altuvera Safaris",
       short_name: "Fabrice IGIRANEZA",
-      description: "Official professional portfolio of Fabrice IGIRANEZA.",
+      description: "Tourism specialist and Founder & Managing Director of Altuvera Safaris, creating thoughtful journeys across East Africa.",
       start_url: "/",
       scope: "/",
       display: "standalone",
-      background_color: "#080a09",
-      theme_color: "#080a09",
+      background_color: "#f4f3eb",
+      theme_color: "#f4f3eb",
       icons: [
         { src: iconUrl, sizes: "192x192", type: iconType, purpose: "any maskable" },
         { src: iconUrl, sizes: "512x512", type: iconType, purpose: "any maskable" }
