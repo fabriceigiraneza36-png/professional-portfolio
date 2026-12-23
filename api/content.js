@@ -16,7 +16,7 @@ module.exports = async function handler(req, res) {
         ? rows[0].content_value
         : {};
       return send(res, 200, {
-        content: Object.assign({}, DEFAULT_CONTENT, stored),
+        content: cleanContent(stored),
         updatedAt: rows.length ? rows[0].updated_at : null
       });
     }
