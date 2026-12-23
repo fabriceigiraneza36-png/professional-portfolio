@@ -4,8 +4,6 @@
   const loader = document.getElementById("loader");
   const progressLabel = document.getElementById("ld-num");
   const progressBar = document.getElementById("ld-f");
-  const clock = document.getElementById("clock");
-  const greeting = document.getElementById("greet");
   const year = document.getElementById("year");
   const hero = document.getElementById("hero");
   const about = document.getElementById("about");
@@ -15,20 +13,6 @@
   const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   let assetsReady = false;
   let contentReady = false;
-
-  function updateClock() {
-    if (!clock || !greeting) return;
-    const now = new Date();
-    const timeParts = new Intl.DateTimeFormat("en-US", {
-      timeZone: "Africa/Kigali", hour: "numeric", minute: "2-digit", second: "2-digit", hour12: true
-    }).format(now);
-    const hour = Number(new Intl.DateTimeFormat("en-US", {
-      timeZone: "Africa/Kigali", hour: "2-digit", hourCycle: "h23"
-    }).format(now));
-    clock.textContent = timeParts;
-    greeting.textContent = hour < 12 ? "Good morning," :
-      hour < 17 ? "Good afternoon," : hour < 21 ? "Good evening," : "Good night,";
-  }
 
   function resolveContentLink(key, value) {
     const raw = String(value || "").trim();
@@ -107,76 +91,11 @@
     if (!showAbout && learnButton) learnButton.focus({ preventScroll: true });
   }
 
-  function setupSwipeNavigation(section, direction) {
-    const surface = section && section.querySelector(".page-frame");
-    if (!surface) return;
-
-    let gesture = null;
-    const reset = () => {
-      surface.classList.remove("is-dragging");
-      surface.style.setProperty("--swipe-offset", "0px");
-      gesture = null;
-    };
-
-    surface.addEventListener("pointerdown", (event) => {
-      if (event.pointerType === "mouse" || event.button !== 0) return;
-      if (event.target.closest("a, button, input, textarea, select, [data-no-swipe]")) return;
-      gesture = {
-        id: event.pointerId,
-        x: event.clientX,
-        y: event.clientY,
-        startedAt: performance.now(),
-        lastX: event.clientX,
-        lastAt: performance.now(),
-        horizontal: false
-      };
-      surface.classList.add("is-dragging");
-    }, { passive: true });
-
-    surface.addEventListener("pointermove", (event) => {
-      if (!gesture || event.pointerId !== gesture.id) return;
-      const dx = event.clientX - gesture.x;
-      const dy = event.clientY - gesture.y;
-      if (!gesture.horizontal && Math.abs(dx) > 9 && Math.abs(dx) > Math.abs(dy) * 1.18) {
-        gesture.horizontal = true;
-      }
-      if (!gesture.horizontal) return;
-      gesture.lastX = event.clientX;
-      gesture.lastAt = performance.now();
-      const offset = Math.max(-34, Math.min(34, dx * .24));
-      surface.style.setProperty("--swipe-offset", offset.toFixed(1) + "px");
-    }, { passive: true });
-
-    const finish = (event) => {
-      if (!gesture || (event && event.pointerId !== gesture.id)) return;
-      const state = gesture;
-      const dx = (event ? event.clientX : state.lastX) - state.x;
-      const elapsed = Math.max(1, performance.now() - state.startedAt);
-      const velocity = dx / elapsed;
-      const distance = Math.abs(dx);
-      const committed = state.horizontal && (
-        distance >= 62 && Math.abs(velocity) >= .34 ||
-        distance >= 112
-      );
-      const goesToAbout = direction === "left" && dx < 0;
-      const goesHome = direction === "right" && dx > 0;
-      surface.classList.remove("is-dragging");
-      surface.style.setProperty("--swipe-offset", "0px");
-      gesture = null;
-
-      if (committed && (goesToAbout || goesHome)) {
-        setView(goesToAbout, goesToAbout ? "left" : "right");
-      }
-    };
-    surface.addEventListener("pointerup", finish, { passive: true });
-    surface.addEventListener("pointercancel", reset, { passive: true });
-    surface.addEventListener("lostpointercapture", reset, { passive: true });
-  }
-
   function setupFingerDepth() {
     const visual = document.querySelector(".hero-visual");
     if (!visual) return;
     const move = (event) => {
+      if (event.pointerType !== "mouse") return;
       const bounds = visual.getBoundingClientRect();
       if (!bounds.width || !bounds.height) return;
       const x = ((event.clientX - bounds.left) / bounds.width - .5) * 2;
@@ -271,9 +190,6 @@
   }
 
   if (year) year.textContent = String(new Date().getFullYear());
-  updateClock();
-  window.setInterval(updateClock, 1000);
-
   if (learnButton) learnButton.addEventListener("click", () => setView(true, "left"));
   if (backButton) backButton.addEventListener("click", () => setView(false, "right"));
   if (aboutHome) aboutHome.addEventListener("click", (event) => {
@@ -291,33 +207,57 @@
     if (event.key === "Escape" && about && about.classList.contains("is-active")) {
       setView(false, "right");
     }
-    const editing = event.target && event.target.closest &&
-      event.target.closest("input, textarea, select, [contenteditable='true']");
-    if (!editing && event.altKey && event.shiftKey && !event.ctrlKey && !event.metaKey &&
-        String(event.key).toLowerCase() === "l") {
+
+    const target = event.target;
+    const editing = target && target.closest &&
+      target.closest("input, textarea, select, [contenteditable='true']");
+    const noModifiers = !event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey;
+    if (!editing && noModifiers && event.key === ".") {
       event.preventDefault();
       openPrivateStudio();
     }
   });
 
-  document.querySelectorAll(".brand-mark").forEach((mark) => {
-    let taps = 0;
-    let resetTimer = 0;
-    mark.addEventListener("click", (event) => {
-      taps += 1;
-      window.clearTimeout(resetTimer);
-      if (taps >= 5) {
+  const mobileStudioGesture = window.matchMedia("(max-width: 780px), (pointer: coarse)").matches;
+  if (mobileStudioGesture) {
+    document.querySelectorAll(".brand-mark").forEach((mark) => {
+      let taps = 0;
+      let resetTimer = 0;
+      mark.addEventListener("click", (event) => {
         event.preventDefault();
-        event.stopPropagation();
-        openPrivateStudio();
-        return;
-      }
-      resetTimer = window.setTimeout(() => { taps = 0; }, 1800);
+        taps += 1;
+        window.clearTimeout(resetTimer);
+        if (taps === 3) {
+          taps = 0;
+          openPrivateStudio();
+          return;
+        }
+        resetTimer = window.setTimeout(() => { taps = 0; }, 1500);
+      });
     });
+  }
+
+  const workCards = document.querySelectorAll(".work-card");
+  if (!reduceMotion && "IntersectionObserver" in window) {
+    const workObserver = new IntersectionObserver((entries, observer) => {
+      entries.forEach((entry) => {
+        if (!entry.isIntersecting) return;
+        entry.target.classList.add("is-visible");
+        observer.unobserve(entry.target);
+      });
+    }, { threshold: 0.14, rootMargin: "0px 0px -35px 0px" });
+    workCards.forEach((card, index) => {
+      card.classList.add("has-motion");
+      card.style.setProperty("--reveal-delay", Math.min(index * 85, 255) + "ms");
+      workObserver.observe(card);
+    });
+  }
+
+  document.querySelectorAll(".site-screenshot").forEach((image) => {
+    image.addEventListener("error", () => image.closest(".work-preview")?.classList.add("preview-unavailable"), { once: true });
+    image.addEventListener("load", () => image.closest(".work-preview")?.classList.add("preview-loaded"), { once: true });
   });
 
-  setupSwipeNavigation(hero, "left");
-  setupSwipeNavigation(about, "right");
   setupFingerDepth();
 
   document.querySelectorAll(".portrait-image").forEach((image) => {
