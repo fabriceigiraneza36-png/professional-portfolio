@@ -25,7 +25,6 @@
       description: "The name, first impression, headline, location and calls to action on your home screen.",
       fields: [
         { key: "personName", label: "Full name", type: "text" },
-        { key: "firstName", label: "First name in the hero headline", type: "text" },
         { key: "brandSubtitle", label: "Header subtitle", type: "text" },
         { key: "availability", label: "Availability line", type: "text" },
         { key: "heroEyebrow", label: "Hero section eyebrow", type: "text" },
@@ -79,7 +78,6 @@
     brandSubtitle: "TOURISM & SAFARI MANAGEMENT",
     availability: "Curating East African journeys",
     heroEyebrow: "TOURISM · SAFARI OPERATIONS · EAST AFRICA",
-    firstName: "Fabrice",
     heroRoleLine: "Fabrice IGIRANEZA · Tourism Specialist · Founder & Managing Director, Altuvera Safaris",
     heroDescription: "I lead Altuvera Safaris, a Rwanda-based tour company creating gorilla trekking, wildlife safaris and cultural journeys across East Africa. My work centres on thoughtful planning, trusted local expertise and travel that respects the places and people at its heart.",
     primaryCtaLabel: "Explore Altuvera Safaris",
