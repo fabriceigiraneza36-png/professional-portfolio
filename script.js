@@ -66,8 +66,6 @@
         element.hidden = true;
       }
     });
-
-    if (content.siteTitle) document.title = String(content.siteTitle);
   }
 
   async function applyPortfolioContent() {
@@ -196,14 +194,6 @@
     visual.addEventListener("pointercancel", reset, { passive: true });
   }
 
-  function setMetaImage(asset) {
-    if (!asset || !asset.url) return;
-    const url = new URL(asset.url, window.location.origin).href;
-    const og = document.querySelector('meta[property="og:image"]');
-    const twitter = document.querySelector('meta[name="twitter:image"]');
-    if (og) og.content = url;
-    if (twitter) twitter.content = url;
-  }
 
   async function applyPortfolioImages() {
     try {
@@ -244,7 +234,6 @@
         if (favicon) favicon.href = siteIcon.url;
         if (apple) apple.href = siteIcon.url;
       }
-      setMetaImage(assets.get("hero-portrait"));
     } catch (error) {
       console.warn("Portfolio images are using their built-in defaults.", error);
     } finally {
