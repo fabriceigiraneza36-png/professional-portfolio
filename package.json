@@ -1,10 +1,10 @@
 {
   "name": "fabrice-professional-portfolio",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "private": true,
-  "description": "Personal portfolio with a database-backed image management portal.",
+  "description": "Responsive personal portfolio with a database-backed image and content management studio.",
   "engines": {
-    "node": ">=20"
+    "node": "26.x"
   },
   "dependencies": {
     "@neondatabase/serverless": "^1.0.2"

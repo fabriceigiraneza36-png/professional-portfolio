@@ -32,8 +32,9 @@
       <form id="setup-form" class="auth-form" hidden>
         <label>One-time setup token<input type="password" name="setupToken" autocomplete="off" required placeholder="Enter your private setup token" /></label>
         <label>Administrator email<input type="email" name="email" autocomplete="email" required placeholder="you@example.com" /></label>
-        <label>Create password<input type="password" name="password" autocomplete="new-password" minlength="12" required placeholder="At least 12 characters" /></label>
+        <label>Create password<input type="password" name="password" autocomplete="new-password" minlength="3" required placeholder="At least 3 characters" /></label>
         <label>Confirm password<input type="password" name="confirmPassword" autocomplete="new-password" minlength="12" required placeholder="Repeat your password" /></label>
+        <p class="password-guidance">Minimum 3 characters, as requested. A longer, unique password is considerably safer.</p>
         <button class="primary-button" type="submit"><span>Create administrator account</span><span class="button-arrow">↗</span></button>
       </form>
       <p class="auth-status" id="auth-status" role="status" aria-live="polite"></p>
@@ -64,6 +65,16 @@
         <a class="view-site" href="/" target="_blank" rel="noopener">Open portfolio <span>↗</span></a>
       </header>
 
+      <nav class="studio-tabs" role="tablist" aria-label="Portfolio management sections">
+        <button class="studio-tab active" id="tab-images" type="button" role="tab" aria-selected="true" aria-controls="images-panel">
+          <span class="tab-icon">▧</span><span>Images</span>
+        </button>
+        <button class="studio-tab" id="tab-content" type="button" role="tab" aria-selected="false" aria-controls="content-panel">
+          <span class="tab-icon">✎</span><span>Text &amp; contacts</span>
+        </button>
+      </nav>
+
+      <div class="studio-panel" id="images-panel" role="tabpanel" aria-labelledby="tab-images">
       <section class="welcome-panel">
         <div class="welcome-copy">
           <span class="panel-eyebrow">VISUAL CONTROL CENTER</span>
@@ -81,6 +92,31 @@
       <div class="asset-grid" id="asset-grid">
         <div class="loading-card"><span class="loading-spinner"></span>Loading image library</div>
       </div>
+
+      </div>
+
+      <section class="studio-panel content-panel" id="content-panel" role="tabpanel" aria-labelledby="tab-content" hidden>
+        <div class="content-intro">
+          <div>
+            <span class="section-overline">LIVE WEBSITE CONTENT</span>
+            <h2>Words that sound like you.</h2>
+            <p>Edit the public portfolio’s biography, headlines, roles, location, contact details, social links and search-preview text. Saved changes appear on the website without a code deployment.</p>
+          </div>
+          <div class="content-live-mark"><span></span> Live content</div>
+        </div>
+        <form id="content-form" class="content-form">
+          <div id="content-fields" class="content-groups">
+            <div class="loading-card"><span class="loading-spinner"></span>Loading portfolio content</div>
+          </div>
+          <div class="content-form-actions">
+            <div class="content-save-note">All fields are saved to the portfolio database.</div>
+            <div class="content-action-buttons">
+              <button class="reset-content-button" type="button" id="reset-content-button">Restore defaults</button>
+              <button class="primary-button content-save-button" type="submit" id="save-content-button"><span>Save website content</span><span class="button-arrow">↗</span></button>
+            </div>
+          </div>
+        </form>
+      </section>
 
       <footer class="studio-footer"><span>© <span id="studio-year"></span> Fabrice IGIRANEZA</span><span>Portfolio Studio <i></i> Private management</span></footer>
       <p class="studio-status" id="studio-status" role="status" aria-live="polite"></p>

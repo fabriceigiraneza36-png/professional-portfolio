@@ -424,3 +424,52 @@ body.is-ready #about.is-active .about-copy { animation: content-arrive .85s var(
 .button .icon { stroke-width: 1.85; }
 .social-link { box-shadow: inset 0 1px rgba(255,255,255,.035); }
 .social-link:hover { box-shadow: 0 7px 22px rgba(201,230,160,.07), inset 0 1px rgba(255,255,255,.06); }
+
+
+/* Finger-led motion: horizontal navigation retains native vertical scroll. */
+.page-frame { touch-action: pan-y; }
+.hero-grid, .about-grid {
+  transform: translate3d(var(--swipe-offset,0px),0,0);
+  transition: transform .24s cubic-bezier(.22,.8,.22,1);
+}
+.page-frame.is-dragging .hero-grid,
+.page-frame.is-dragging .about-grid { transition: none; }
+.hero-visual {
+  transform: perspective(1100px) rotateX(var(--tilt-y,0deg)) rotateY(var(--tilt-x,0deg));
+  transform-style: preserve-3d;
+  transition: transform .38s cubic-bezier(.22,.8,.22,1);
+  will-change: transform;
+}
+.hero-visual:active { transition-duration: .08s; }
+.swipe-cue {
+  display: none; align-items: center; gap: 8px; color: var(--subtle);
+  font-size: 7px; font-weight: 800; letter-spacing: .16em; white-space: nowrap;
+}
+.swipe-cue i {
+  display: block; width: 20px; height: 1px; position: relative; background: rgba(201,230,160,.6);
+}
+.swipe-cue i::after {
+  position: absolute; top: -3px; right: -1px; width: 6px; height: 6px;
+  border-top: 1px solid var(--accent); border-right: 1px solid var(--accent);
+  content: ""; transform: rotate(45deg);
+  animation: swipe-nudge 1.8s ease-in-out infinite;
+}
+.portrait-frame, .about-photo-frame { -webkit-user-drag: none; }
+.portrait-frame img, .about-photo-frame img { pointer-events: none; user-select: none; }
+@keyframes swipe-nudge {
+  0%,100% { opacity: .65; transform: translateX(0) rotate(45deg); }
+  50% { opacity: 1; transform: translateX(4px) rotate(45deg); }
+}
+@media(max-width:740px) {
+  .swipe-cue { display: inline-flex; }
+  .hero-grid, .about-grid { transition-duration: .2s; }
+  .hero-visual { transform: perspective(900px) rotateX(var(--tilt-y,0deg)) rotateY(var(--tilt-x,0deg)); }
+  .location-card { transition: transform .28s cubic-bezier(.22,.8,.22,1); }
+  .location-card:active { transform: scale(.97); }
+  .button { min-height: 48px; touch-action: manipulation; }
+  .social-link { width: 42px; height: 42px; touch-action: manipulation; }
+}
+@media(prefers-reduced-motion:reduce) {
+  .swipe-cue i::after { animation: none !important; }
+  .hero-grid, .about-grid, .hero-visual { transform: none !important; transition: none !important; }
+}

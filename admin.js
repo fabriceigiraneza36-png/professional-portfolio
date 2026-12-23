@@ -19,6 +19,108 @@
     { key: "loader-logo", title: "Loader image", note: "The visual mark shown while the portfolio opens.", fit: "contain", alt: "Fabrice IGIRANEZA portfolio mark" },
     { key: "site-icon", title: "Site icon", note: "Browser tab and mobile home-screen icon.", fit: "contain", alt: "Fabrice IGIRANEZA" }
   ];
+  const contentGroups = [
+    {
+      title: "Identity & homepage",
+      description: "The name, first impression, headline, location and calls to action on your home screen.",
+      fields: [
+        { key: "personName", label: "Full name", type: "text" },
+        { key: "firstName", label: "First name in the hero headline", type: "text" },
+        { key: "brandSubtitle", label: "Header subtitle", type: "text" },
+        { key: "availability", label: "Availability line", type: "text" },
+        { key: "heroEyebrow", label: "Hero section eyebrow", type: "text" },
+        { key: "heroRoleLine", label: "Professional role line", type: "text" },
+        { key: "heroDescription", label: "Homepage introduction", type: "textarea", rows: 4 },
+        { key: "primaryCtaLabel", label: "Primary button label", type: "text" },
+        { key: "secondaryCtaLabel", label: "Story button label", type: "text" },
+        { key: "locationLabel", label: "Location caption", type: "text" },
+        { key: "location", label: "Location", type: "text" },
+        { key: "portraitRole", label: "Portrait role label", type: "text" },
+        { key: "portraitBrand", label: "Portrait brand label", type: "text" },
+        { key: "heroFooter", label: "Homepage footer phrase", type: "text" },
+        { key: "heroFooterRegion", label: "Homepage footer location", type: "text" }
+      ]
+    },
+    {
+      title: "Biography & about page",
+      description: "Control the story, paragraphs, and the three profile details.",
+      fields: [
+        { key: "aboutEyebrow", label: "About section eyebrow", type: "text" },
+        { key: "aboutTitleLead", label: "About headline", type: "text" },
+        { key: "aboutTitleAccent", label: "Highlighted headline word", type: "text" },
+        { key: "aboutLead", label: "Biography introduction", type: "textarea", rows: 3 },
+        { key: "aboutParagraph1", label: "Biography paragraph one", type: "textarea", rows: 5 },
+        { key: "aboutParagraph2", label: "Biography paragraph two", type: "textarea", rows: 4 },
+        { key: "factRoleLabel", label: "Profile detail 1 label", type: "text" },
+        { key: "factRoleValue", label: "Profile detail 1 value", type: "text" },
+        { key: "factLocationLabel", label: "Profile detail 2 label", type: "text" },
+        { key: "factLocationValue", label: "Profile detail 2 value", type: "text" },
+        { key: "factInterestsLabel", label: "Profile detail 3 label", type: "text" },
+        { key: "factInterestsValue", label: "Profile detail 3 value", type: "text" }
+      ]
+    },
+    {
+      title: "Contact & social links",
+      description: "These values update the email, WhatsApp and social buttons across the public portfolio.",
+      fields: [
+        { key: "email", label: "Public contact email", type: "email" },
+        { key: "whatsappNumber", label: "WhatsApp number with country code", type: "tel", hint: "Digits only; include the country code, for example 2507…" },
+        { key: "instagramUrl", label: "Instagram profile URL", type: "url" },
+        { key: "facebookUrl", label: "Facebook profile URL", type: "url" },
+        { key: "aboutPrimaryCtaLabel", label: "About-page primary button", type: "text" },
+        { key: "aboutPrimaryCtaUrl", label: "About-page primary button URL", type: "url" },
+        { key: "aboutContactLabel", label: "Email contact button label", type: "text" },
+        { key: "aboutWhatsappLabel", label: "WhatsApp contact button label", type: "text" }
+      ]
+    },
+    {
+      title: "Search & sharing",
+      description: "The page title and description used by browsers and search previews.",
+      fields: [
+        { key: "siteTitle", label: "Website title", type: "text" },
+        { key: "siteDescription", label: "Website description", type: "textarea", rows: 3 }
+      ]
+    }
+  ];
+  const defaultContent = {
+    personName: "Fabrice IGIRANEZA",
+    brandSubtitle: "PERSONAL PORTFOLIO",
+    availability: "Open to meaningful connections",
+    heroEyebrow: "ENTREPRENEURSHIP & DIGITAL INNOVATION",
+    firstName: "Fabrice",
+    heroRoleLine: "Entrepreneur · Founder of altuvera · Digital innovator",
+    heroDescription: "I’m driven by curiosity, thoughtful ideas and the belief that technology can create meaningful experiences. I’m based in Kigali, Rwanda, and building with a perspective shaped by East Africa.",
+    primaryCtaLabel: "Let’s connect",
+    secondaryCtaLabel: "Discover my story",
+    heroFooter: "Building with intention.",
+    heroFooterRegion: "KIGALI · EAST AFRICA",
+    locationLabel: "BASED IN",
+    location: "Kigali, Rwanda",
+    portraitRole: "FOUNDER & CEO",
+    portraitBrand: "altuvera",
+    aboutEyebrow: "A LITTLE ABOUT ME",
+    aboutTitleLead: "Ideas deserve",
+    aboutTitleAccent: "purpose.",
+    aboutLead: "I’m Fabrice IGIRANEZA, an entrepreneur and digital innovator based in Kigali, Rwanda.",
+    aboutParagraph1: "As the founder of altuvera, I’m focused on building a company and experiences shaped by curiosity, care and a commitment to doing things well. My interest in technology and design continues to influence how I approach problems, products and the people they serve.",
+    aboutParagraph2: "I believe meaningful progress comes from clear thinking, consistent work and staying open to better possibilities.",
+    factRoleLabel: "ROLE",
+    factRoleValue: "Founder & CEO",
+    factLocationLabel: "LOCATION",
+    factLocationValue: "Kigali, Rwanda",
+    factInterestsLabel: "INTERESTS",
+    factInterestsValue: "Technology & innovation",
+    aboutPrimaryCtaLabel: "Explore altuvera",
+    aboutPrimaryCtaUrl: "https://www.altuverasafaris.com/",
+    aboutContactLabel: "Get in touch",
+    aboutWhatsappLabel: "WhatsApp",
+    email: "fabriceigiraneza36@gmail.com",
+    whatsappNumber: "250792352409",
+    instagramUrl: "https://www.instagram.com/",
+    facebookUrl: "https://www.facebook.com/",
+    siteTitle: "Fabrice IGIRANEZA — Entrepreneur & Digital Innovator",
+    siteDescription: "The professional portfolio of Fabrice IGIRANEZA, entrepreneur, digital innovator and founder of altuvera. Based in Kigali, Rwanda."
+  };
   const fallbacks = {
     "hero-portrait": "https://res.cloudinary.com/mcrxhhen/image/upload/c_fill,g_face,w_1000,h_1200,b_rgb:080a09,f_auto,q_auto/v1797329529/ce0f3517ca896eac7772cadf4c67aa0d41/team/53e01752-e3fa-4f14-8faa-8dd5fa0f23ec-1797329528671-u2hvku.jpg",
     "about-portrait": "https://res.cloudinary.com/mcrxhhen/image/upload/c_fill,g_face,w_1000,h_1200,b_rgb:080a09,f_auto,q_auto/v1797329529/ce0f3517ca896eac7772cadf4c67aa0d41/team/53e01752-e3fa-4f14-8faa-8dd5fa0f23ec-1797329528671-u2hvku.jpg",
@@ -71,6 +173,7 @@
     adminEmail.textContent = user && user.email ? user.email : "Administrator";
     document.getElementById("studio-year").textContent = String(new Date().getFullYear());
     loadAssets();
+    loadContent();
   }
   async function start() {
     try {
@@ -341,6 +444,127 @@
       studioMessage(error.message);
     }
   }
+
+
+  function setActiveTab(tab) {
+    const images = tab === "images";
+    const imagesPanel = document.getElementById("images-panel");
+    const contentPanel = document.getElementById("content-panel");
+    const imagesButton = document.getElementById("tab-images");
+    const contentButton = document.getElementById("tab-content");
+    imagesPanel.hidden = !images;
+    contentPanel.hidden = images;
+    imagesButton.classList.toggle("active", images);
+    contentButton.classList.toggle("active", !images);
+    imagesButton.setAttribute("aria-selected", String(images));
+    contentButton.setAttribute("aria-selected", String(!images));
+  }
+  document.getElementById("tab-images").addEventListener("click", () => setActiveTab("images"));
+  document.getElementById("tab-content").addEventListener("click", () => setActiveTab("content"));
+
+  function renderContentFields(content) {
+    const target = document.getElementById("content-fields");
+    target.replaceChildren();
+    contentGroups.forEach((group, groupIndex) => {
+      const section = document.createElement("section");
+      section.className = "content-group";
+      section.style.setProperty("--group-index", String(groupIndex));
+      const heading = document.createElement("div");
+      heading.className = "content-group-heading";
+      const title = document.createElement("h3");
+      title.textContent = group.title;
+      const description = document.createElement("p");
+      description.textContent = group.description;
+      heading.append(title, description);
+      const grid = document.createElement("div");
+      grid.className = "content-field-grid";
+
+      group.fields.forEach((field) => {
+        const wrapper = document.createElement("label");
+        wrapper.className = "content-field" + (field.type === "textarea" ? " content-field-wide" : "");
+        const label = document.createElement("span");
+        label.className = "content-field-label";
+        label.textContent = field.label;
+        const input = document.createElement(field.type === "textarea" ? "textarea" : "input");
+        input.name = field.key;
+        input.id = "field-" + field.key;
+        input.maxLength = field.key === "siteDescription" ? 260 :
+          field.key === "aboutParagraph1" ? 700 : field.type === "textarea" ? 520 : 240;
+        if (field.type !== "textarea") input.type = field.type || "text";
+        else input.rows = field.rows || 3;
+        input.value = content[field.key] == null ? "" : String(content[field.key]);
+        input.autocomplete = "off";
+        if (field.type === "url") input.placeholder = "https://";
+        if (field.type === "email") input.placeholder = "name@example.com";
+        if (field.hint) {
+          const hint = document.createElement("small");
+          hint.className = "content-field-hint";
+          hint.textContent = field.hint;
+          wrapper.append(label, input, hint);
+        } else {
+          wrapper.append(label, input);
+        }
+        grid.appendChild(wrapper);
+      });
+
+      section.append(heading, grid);
+      target.appendChild(section);
+    });
+  }
+
+  async function loadContent() {
+    const fields = document.getElementById("content-fields");
+    fields.innerHTML = '<div class="loading-card"><span class="loading-spinner"></span>Loading portfolio content</div>';
+    try {
+      const result = await request("/api/content");
+      renderContentFields(Object.assign({}, defaultContent, result.content || {}));
+    } catch (error) {
+      fields.innerHTML = '<div class="loading-card">Website text could not be loaded. Refresh the page and try again.</div>';
+      studioMessage(error.message || "Portfolio content is unavailable.");
+    }
+  }
+
+  function collectContent() {
+    const values = {};
+    contentGroups.forEach((group) => group.fields.forEach((field) => {
+      const input = document.getElementById("field-" + field.key);
+      values[field.key] = input ? input.value.trim() : defaultContent[field.key];
+    }));
+    return values;
+  }
+
+  async function saveContent(values, fromReset) {
+    const button = document.getElementById("save-content-button");
+    const label = button.querySelector("span");
+    button.disabled = true;
+    label.textContent = "Saving…";
+    try {
+      const result = await request("/api/content", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ content: values || collectContent() })
+      });
+      renderContentFields(Object.assign({}, defaultContent, result.content || values || {}));
+      studioMessage(fromReset ? "Default portfolio content restored." : "Website text and contact details saved.");
+    } catch (error) {
+      studioMessage(error.message || "Website content could not be saved.");
+    } finally {
+      button.disabled = false;
+      label.textContent = "Save website content";
+    }
+  }
+
+  document.getElementById("content-form").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    await saveContent(collectContent(), false);
+  });
+
+  document.getElementById("reset-content-button").addEventListener("click", async () => {
+    const accepted = window.confirm("Restore all website text, contact details and social links to their original defaults?");
+    if (!accepted) return;
+    renderContentFields(defaultContent);
+    await saveContent(defaultContent, true);
+  });
 
   start();
 })();
