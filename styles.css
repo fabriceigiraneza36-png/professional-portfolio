@@ -1464,3 +1464,7 @@ body::before {
   .work-card.has-motion { opacity: 1 !important; transform: none !important; }
   .hero-visual { transform: none !important; }
 }
+
+/* Remove abstract tech-style orbit animation in favour of the portrait and place-led composition. */
+.visual-orbit { display: none !important; animation: none !important; }
+.hero-visual { padding-left: 9px; }
