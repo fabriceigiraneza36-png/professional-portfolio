@@ -313,3 +313,13 @@ button:focus-visible, input:focus-visible, a:focus-visible { outline: 2px solid 
 .primary-button { border-radius: 14px; background: linear-gradient(120deg,#e0ffa6,#bce96a); }
 .studio-sidebar { background: rgba(7,18,12,.88); backdrop-filter: blur(22px); }
 .side-link.active { background: rgba(198,239,114,.09); border-color: rgba(198,239,114,.2); }
+
+
+/* Editorial travel-led font system */
+:root {
+  --body: "DM Sans", system-ui, sans-serif;
+  --display: "Newsreader", Georgia, serif;
+  --mono: "DM Sans", system-ui, sans-serif;
+  --green: #426c45;
+  --green-bright: #d9e8bd;
+}
