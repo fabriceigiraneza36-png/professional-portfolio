@@ -10,8 +10,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Newsreader:ital,opsz,wght@0,6..72,400..700;1,6..72,400..600&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/admin.css?v=studio-auth-modal-20261224b" />
-  <script src="/admin.js?v=studio-auth-modal-20261224b" defer></script>
+  <link rel="stylesheet" href="/admin.css?v=portfolio-screenshots-20261224" />
+  <script src="/admin.js?v=portfolio-screenshots-20261224" defer></script>
 </head>
 <body class="admin-page">
   <div class="auth-view" id="auth-view">
@@ -68,6 +68,9 @@
         <button class="studio-tab" id="tab-content" type="button" role="tab" aria-selected="false" aria-controls="content-panel">
           <span class="tab-icon">✎</span><span>Text &amp; contacts</span>
         </button>
+        <button class="studio-tab" id="tab-workshots" type="button" role="tab" aria-selected="false" aria-controls="workshots-panel">
+          <span class="tab-icon">▣</span><span>Screenshots</span>
+        </button>
       </nav>
 
       <div class="studio-panel" id="images-panel" role="tabpanel" aria-labelledby="tab-images">
@@ -90,6 +93,19 @@
       </div>
 
       </div>
+
+      <section class="studio-panel workshots-panel" id="workshots-panel" role="tabpanel" aria-labelledby="tab-workshots" hidden>
+        <div class="content-intro workshots-intro">
+          <div>
+            <h2>Screenshot gallery</h2>
+            <p>Preview each page as it appears on a laptop and a phone. Choose a replacement image visually; the live portfolio updates from the saved capture.</p>
+          </div>
+          <div class="content-live-mark"><span></span> Live previews</div>
+        </div>
+        <div class="workshot-grid" id="workshot-grid">
+          <div class="loading-card"><span class="loading-spinner"></span>Loading screenshot previews</div>
+        </div>
+      </section>
 
       <section class="studio-panel content-panel" id="content-panel" role="tabpanel" aria-labelledby="tab-content" hidden>
         <div class="content-intro">

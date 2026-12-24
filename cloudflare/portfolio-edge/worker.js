@@ -8,7 +8,7 @@ const REFRESH_INTERVAL = 10 * 60 * 1000;
 const TARGETS = [
   { key: "altuvera-home", url: "https://www.altuverasafaris.com/" },
   { key: "altuvera-destinations", url: "https://www.altuverasafaris.com/destinations" },
-  { key: "volcanoes-national-park", url: "https://www.altuverasafaris.com/destinations/volcanoes-national-park" },
+  { key: "altuvera-explore", url: "https://www.altuverasafaris.com/explore" },
   { key: "altuvera-about", url: "https://www.altuverasafaris.com/about" }
 ];
 
@@ -53,7 +53,36 @@ function visitorLocation(request) {
   });
 }
 
+async function cleanupRetiredWorkshots(env) {
+  const manifest = await readJson(env.PORTFOLIO_SHOTS, MANIFEST_KEY, { screenshots: {} });
+  const screenshots = Object.assign({}, manifest.screenshots || {});
+  const retired = screenshots["volcanoes-national-park"];
+  const objectKeys = [];
+  if (retired && typeof retired === "object") {
+    [
+      retired.objectKey,
+      retired.mobileObjectKey,
+      retired.desktop && retired.desktop.objectKey,
+      retired.mobile && retired.mobile.objectKey
+    ].forEach((key) => {
+      if (typeof key === "string" &&
+          (key.startsWith("portfolio/workshots/live/volcanoes-national-park-") ||
+           key.startsWith("portfolio/workshots/admin/volcanoes-national-park-"))) {
+        objectKeys.push(key);
+      }
+    });
+    delete screenshots["volcanoes-national-park"];
+    await writeJson(env.PORTFOLIO_SHOTS, MANIFEST_KEY, {
+      screenshots,
+      updatedAt: new Date().toISOString()
+    });
+  }
+  objectKeys.push("portfolio/workshots/v2/volcanoes-national-park.jpg");
+  await deleteObjectKeys(env.PORTFOLIO_SHOTS, objectKeys);
+}
+
 async function workshotManifest(env) {
+  await cleanupRetiredWorkshots(env);
   const [manifest, status] = await Promise.all([
     readJson(env.PORTFOLIO_SHOTS, MANIFEST_KEY, { screenshots: {}, updatedAt: null }),
     readJson(env.PORTFOLIO_SHOTS, STATUS_KEY, { state: "idle", updatedAt: null })
@@ -69,8 +98,11 @@ function staleWorkshotTargets(manifest, now) {
   const screenshots = manifest && manifest.screenshots || {};
   return TARGETS.filter((target) => {
     const entry = screenshots[target.key];
+    if (entry && entry.manual === true) return false;
+    const desktopReady = Boolean(entry && entry.desktop && entry.desktop.url);
+    const mobileReady = Boolean(entry && entry.mobile && entry.mobile.url);
     const updatedAt = entry && Date.parse(entry.updatedAt || "");
-    return !updatedAt || now - updatedAt >= REFRESH_INTERVAL;
+    return !desktopReady || !mobileReady || !updatedAt || now - updatedAt >= REFRESH_INTERVAL;
   });
 }
 
@@ -102,30 +134,32 @@ async function deleteObjectKeys(bucket, keys) {
   return deleted;
 }
 
-async function removeOlderWorkshotVersions(env, targetKey, activeObjectKey) {
+async function removeOlderWorkshotVersions(env, targetKey, activeObjectKeys) {
   const prefix = "portfolio/workshots/live/" + targetKey + "-";
+  const keep = new Set((Array.isArray(activeObjectKeys) ? activeObjectKeys : [activeObjectKeys])
+    .filter((key) => typeof key === "string" && key.startsWith(prefix)));
   const keys = await listObjectKeys(env.PORTFOLIO_SHOTS, prefix);
-  const oldKeys = keys.filter((key) => key !== activeObjectKey);
-  return deleteObjectKeys(env.PORTFOLIO_SHOTS, oldKeys);
+  return deleteObjectKeys(env.PORTFOLIO_SHOTS, keys.filter((key) => !keep.has(key)));
 }
 
 async function purgeLegacyFallbacksWhenComplete(env, screenshots) {
   const allReady = TARGETS.every((target) => {
     const entry = screenshots && screenshots[target.key];
-    return entry && entry.objectKey && entry.url;
+    return Boolean(entry && (entry.manual === true ||
+      (entry.desktop && entry.desktop.objectKey && entry.mobile && entry.mobile.objectKey)));
   });
   if (!allReady) return 0;
 
   let removed = 0;
   for (const target of TARGETS) {
-    const current = screenshots[target.key] && screenshots[target.key].objectKey;
-    if (current) {
-      removed += await removeOlderWorkshotVersions(env, target.key, current);
-    }
+    const entry = screenshots[target.key];
+    if (!entry || entry.manual === true) continue;
+    removed += await removeOlderWorkshotVersions(env, target.key, [
+      entry.desktop && entry.desktop.objectKey,
+      entry.mobile && entry.mobile.objectKey
+    ]);
   }
 
-  // The edge worker rewrites the homepage image src values to the active
-  // manifest URLs before these old static fallback files are removed.
   const legacyKeys = await listObjectKeys(env.PORTFOLIO_SHOTS, "portfolio/workshots/v2/");
   removed += await deleteObjectKeys(
     env.PORTFOLIO_SHOTS,
@@ -138,87 +172,252 @@ function rewriteWorkshotFallbacks(html, screenshots) {
   let output = html;
   for (const target of TARGETS) {
     const entry = screenshots && screenshots[target.key];
-    if (!entry || !entry.url) continue;
-
+    if (!entry) continue;
     const marker = 'data-workshot-key="' + target.key + '"';
-    const markerIndex = output.indexOf(marker);
-    if (markerIndex < 0) continue;
-
-    const tagEnd = output.indexOf(">", markerIndex);
-    const srcStart = output.indexOf('src="', markerIndex);
-    if (srcStart < 0 || tagEnd < srcStart) continue;
-
-    const srcEnd = output.indexOf('"', srcStart + 5);
-    if (srcEnd < 0 || srcEnd > tagEnd) continue;
-
-    const replacement = 'data-live-workshot-url="' + entry.url + '" src="' + entry.url + '"';
-    output = output.slice(0, srcStart) + replacement + output.slice(srcEnd + 1);
+    let cursor = 0;
+    while (true) {
+      const markerIndex = output.indexOf(marker, cursor);
+      if (markerIndex < 0) break;
+      const tagStart = output.lastIndexOf("<img", markerIndex);
+      const tagEnd = output.indexOf(">", markerIndex);
+      if (tagStart < 0 || tagEnd < 0) break;
+      const tag = output.slice(tagStart, tagEnd + 1);
+      const mobile = tag.includes('data-workshot-device="mobile"');
+      const variant = mobile
+        ? (entry.mobile || (entry.mobileUrl ? { url: entry.mobileUrl } : null) || (entry.url ? { url: entry.url } : null))
+        : (entry.desktop || (entry.desktopUrl ? { url: entry.desktopUrl } : null) || (entry.url ? { url: entry.url } : null));
+      if (!variant || !variant.url) {
+        cursor = tagEnd + 1;
+        continue;
+      }
+      const updatedTag = tag
+        .replace(/src="[^"]*"/, 'src="' + variant.url + '"')
+        .replace(/\sdata-live-workshot-url="[^"]*"/, "");
+      const withMarker = updatedTag.replace(/>$/, ' data-live-workshot-url="' + variant.url + '">');
+      output = output.slice(0, tagStart) + withMarker + output.slice(tagEnd + 1);
+      cursor = tagStart + withMarker.length;
+    }
   }
   return output;
 }
 
-async function captureOneWorkshot(env, target) {
+async function captureWorkshotVariant(env, target, device) {
+  const mobile = device === "mobile";
   const image = await env.BROWSER.quickAction("screenshot", {
     url: target.url,
-    viewport: { width: 1440, height: 1000, deviceScaleFactor: 1 },
+    viewport: {
+      width: mobile ? 390 : 1440,
+      height: mobile ? 844 : 1000,
+      deviceScaleFactor: 1
+    },
     gotoOptions: { waitUntil: "domcontentloaded", timeout: 18000 },
-    waitForTimeout: 700,
-    actionTimeout: 25000,
+    waitForTimeout: 1000,
+    actionTimeout: 30000,
     screenshotOptions: {
       type: "jpeg",
-      quality: 84,
-      fullPage: false,
+      quality: 81,
+      fullPage: true,
       encoding: "binary"
     }
   });
 
   if (!image || !image.ok) {
     const status = image && image.status ? image.status : "unknown";
-    throw new Error("Browser capture failed for " + target.key + " (" + status + ").");
+    throw new Error(device + " browser capture failed for " + target.key + " (" + status + ").");
   }
-
   const bytes = await image.arrayBuffer();
   if (bytes.byteLength < 5000) {
-    throw new Error("Capture was unexpectedly small for " + target.key + ".");
+    throw new Error(device + " capture was unexpectedly small for " + target.key + ".");
   }
+  return bytes;
+}
+
+async function captureOneWorkshot(env, target) {
+  const [desktopBytes, mobileBytes] = await Promise.all([
+    captureWorkshotVariant(env, target, "desktop"),
+    captureWorkshotVariant(env, target, "mobile")
+  ]);
 
   const current = await readJson(env.PORTFOLIO_SHOTS, MANIFEST_KEY, { screenshots: {} });
   const screenshots = Object.assign({}, current.screenshots || {});
-  const previousObjectKey = screenshots[target.key] && screenshots[target.key].objectKey || null;
   const timestamp = Date.now();
-  const objectKey = "portfolio/workshots/live/" + target.key + "-" + timestamp + ".jpg";
   const updatedAt = new Date(timestamp).toISOString();
-  const entry = {
-    url: PUBLIC_SHOTS + "/" + objectKey + "?v=" + timestamp,
-    objectKey,
-    updatedAt
-  };
+  const variants = [
+    { device: "desktop", bytes: desktopBytes },
+    { device: "mobile", bytes: mobileBytes }
+  ];
+  const entry = { updatedAt, manual: false };
 
-  await env.PORTFOLIO_SHOTS.put(objectKey, bytes, {
-    httpMetadata: {
-      contentType: "image/jpeg",
-      cacheControl: "public, max-age=31536000, immutable"
-    }
-  });
+  for (const variant of variants) {
+    const objectKey = "portfolio/workshots/live/" + target.key + "-" + variant.device + "-" + timestamp + ".jpg";
+    await env.PORTFOLIO_SHOTS.put(objectKey, variant.bytes, {
+      httpMetadata: {
+        contentType: "image/jpeg",
+        cacheControl: "public, max-age=31536000, immutable"
+      }
+    });
+    entry[variant.device] = {
+      url: PUBLIC_SHOTS + "/" + objectKey + "?v=" + timestamp,
+      objectKey,
+      source: "automatic-capture",
+      updatedAt
+    };
+  }
+
+  entry.url = entry.desktop.url;
+  entry.objectKey = entry.desktop.objectKey;
+  entry.mobileUrl = entry.mobile.url;
+  entry.mobileObjectKey = entry.mobile.objectKey;
   screenshots[target.key] = entry;
-  await writeJson(env.PORTFOLIO_SHOTS, MANIFEST_KEY, {
-    screenshots,
-    updatedAt
-  });
+  await writeJson(env.PORTFOLIO_SHOTS, MANIFEST_KEY, { screenshots, updatedAt });
 
-  const deletedPreviousVersions = await removeOlderWorkshotVersions(
-    env,
-    target.key,
-    objectKey
-  );
+  const deletedPreviousVersions = await removeOlderWorkshotVersions(env, target.key, [
+    entry.desktop.objectKey,
+    entry.mobile.objectKey
+  ]);
   const deletedLegacyFallbacks = await purgeLegacyFallbacksWhenComplete(env, screenshots);
 
   return {
     key: target.key,
-    ...entry,
+    desktop: entry.desktop,
+    mobile: entry.mobile,
     deletedPreviousVersions,
     deletedLegacyFallbacks
   };
+}
+
+function managedObjectKey(objectKey, targetKey, device) {
+  if (typeof objectKey !== "string") return false;
+  const livePrefix = "portfolio/workshots/live/" + targetKey + "-";
+  const adminPrefix = "portfolio/workshots/admin/" + targetKey + "-" + device + "-";
+  return objectKey.startsWith(livePrefix) || objectKey.startsWith(adminPrefix);
+}
+
+async function deleteManagedVariants(env, targetKey, entry) {
+  if (!entry) return 0;
+  const keys = [
+    entry.desktop && entry.desktop.objectKey,
+    entry.mobile && entry.mobile.objectKey,
+    entry.objectKey,
+    entry.mobileObjectKey
+  ].filter((key, index, values) => key && values.indexOf(key) === index)
+    .filter((key) => managedObjectKey(key, targetKey, key.includes("-mobile-") ? "mobile" : "desktop"));
+  return deleteObjectKeys(env.PORTFOLIO_SHOTS, keys);
+}
+
+async function isPortfolioAdmin(request) {
+  const cookie = request.headers.get("cookie") || "";
+  if (!cookie) return false;
+  try {
+    const response = await fetch(new Request(ORIGIN + "/api/auth", {
+      method: "GET",
+      headers: { cookie, accept: "application/json" },
+      redirect: "follow"
+    }));
+    if (!response.ok) return false;
+    const state = await response.json();
+    return Boolean(state && state.authenticated === true);
+  } catch {
+    return false;
+  }
+}
+
+function sameOriginRequest(request, incoming) {
+  return request.headers.get("origin") === incoming.origin;
+}
+
+async function manageWorkshots(request, env, incoming) {
+  if (!(await isPortfolioAdmin(request))) return jsonResponse({ error: "Administrator sign-in required." }, 401);
+  if (request.method === "GET") return workshotManifest(env);
+  if (!sameOriginRequest(request, incoming)) return jsonResponse({ error: "Request origin not allowed." }, 403);
+
+  const body = await request.json().catch(() => null);
+  const target = TARGETS.find((item) => item.key === (body && body.key));
+  if (!target) return jsonResponse({ error: "Unknown screenshot page." }, 400);
+
+  if (request.method === "POST") {
+    const device = body && body.device;
+    if (device !== "desktop" && device !== "mobile") {
+      return jsonResponse({ error: "Choose a desktop or mobile screenshot." }, 400);
+    }
+    const contentType = String(body.contentType || "").toLowerCase();
+    const extensions = {
+      "image/jpeg": "jpg",
+      "image/png": "png",
+      "image/webp": "webp",
+      "image/avif": "avif"
+    };
+    if (!extensions[contentType]) return jsonResponse({ error: "Unsupported image format." }, 415);
+    const base64 = String(body.base64 || "");
+    if (!base64 || base64.length > 4200000 || !/^[A-Za-z0-9+/]+={0,2}$/.test(base64)) {
+      return jsonResponse({ error: "The selected screenshot is too large or invalid." }, 413);
+    }
+    let bytes;
+    try {
+      bytes = Uint8Array.from(atob(base64), (character) => character.charCodeAt(0));
+    } catch {
+      return jsonResponse({ error: "The screenshot data could not be decoded." }, 400);
+    }
+    if (!bytes.byteLength || bytes.byteLength > 3145728) {
+      return jsonResponse({ error: "Screenshot files must be 3 MB or smaller after optimization." }, 413);
+    }
+
+    const current = await readJson(env.PORTFOLIO_SHOTS, MANIFEST_KEY, { screenshots: {} });
+    const screenshots = Object.assign({}, current.screenshots || {});
+    const entry = Object.assign({}, screenshots[target.key] || {});
+    const previous = entry[device] || (device === "desktop" ? { objectKey: entry.objectKey } : { objectKey: entry.mobileObjectKey });
+    const timestamp = Date.now();
+    const objectKey = "portfolio/workshots/admin/" + target.key + "-" + device + "-" + timestamp + "." + extensions[contentType];
+    await env.PORTFOLIO_SHOTS.put(objectKey, bytes, {
+      httpMetadata: {
+        contentType,
+        cacheControl: "public, max-age=31536000, immutable"
+      },
+      customMetadata: {
+        altText: String(body.altText || target.key + " " + device + " screenshot").slice(0, 220),
+        originalName: String(body.fileName || "screenshot").replace(/[\\/\r\n"]/g, "").slice(0, 120)
+      }
+    });
+
+    const nextVariant = {
+      url: PUBLIC_SHOTS + "/" + objectKey + "?v=" + timestamp,
+      objectKey,
+      source: "admin-upload",
+      updatedAt: new Date(timestamp).toISOString()
+    };
+    entry[device] = nextVariant;
+    entry.manual = true;
+    entry.updatedAt = nextVariant.updatedAt;
+    entry.url = entry.desktop && entry.desktop.url ? entry.desktop.url : entry.url;
+    entry.objectKey = entry.desktop && entry.desktop.objectKey ? entry.desktop.objectKey : entry.objectKey;
+    entry.mobileUrl = entry.mobile && entry.mobile.url ? entry.mobile.url : entry.mobileUrl;
+    entry.mobileObjectKey = entry.mobile && entry.mobile.objectKey ? entry.mobile.objectKey : entry.mobileObjectKey;
+    screenshots[target.key] = entry;
+    await writeJson(env.PORTFOLIO_SHOTS, MANIFEST_KEY, {
+      screenshots,
+      updatedAt: nextVariant.updatedAt
+    });
+
+    const oldKey = previous && previous.objectKey;
+    if (managedObjectKey(oldKey, target.key, device)) {
+      await deleteObjectKeys(env.PORTFOLIO_SHOTS, [oldKey]);
+    }
+    return jsonResponse({ saved: true, key: target.key, device, updatedAt: nextVariant.updatedAt });
+  }
+
+  if (request.method === "DELETE") {
+    const current = await readJson(env.PORTFOLIO_SHOTS, MANIFEST_KEY, { screenshots: {} });
+    const screenshots = Object.assign({}, current.screenshots || {});
+    const entry = screenshots[target.key];
+    await deleteManagedVariants(env, target.key, entry);
+    delete screenshots[target.key];
+    const updatedAt = new Date().toISOString();
+    await writeJson(env.PORTFOLIO_SHOTS, MANIFEST_KEY, { screenshots, updatedAt });
+    await env.PORTFOLIO_SHOTS.delete(STATUS_KEY);
+    return jsonResponse({ restored: true, key: target.key, updatedAt });
+  }
+
+  return jsonResponse({ error: "Method not allowed." }, 405);
 }
 
 async function startWorkshotRefresh(request, env, incoming) {
@@ -354,6 +553,11 @@ export default {
 
     if (incoming.pathname === "/api/visitor-location" && request.method === "GET") {
       return visitorLocation(request);
+    }
+
+    if (incoming.pathname === "/api/workshots/manage" &&
+        ["GET", "POST", "DELETE"].includes(request.method)) {
+      return manageWorkshots(request, env, incoming);
     }
 
     if (incoming.pathname === "/api/workshots/manifest" && request.method === "GET") {

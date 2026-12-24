@@ -7,6 +7,8 @@
   const year = document.getElementById("year");
   const hero = document.getElementById("hero");
   const about = document.getElementById("about");
+  const screenshotsView = document.getElementById("selected-work");
+  const contactView = document.getElementById("contact");
   const learnButton = document.getElementById("btn-learn");
   const backButton = document.getElementById("btn-back");
   const aboutHome = document.getElementById("about-home");
@@ -67,29 +69,68 @@
     }
   }
 
-  function setView(showAbout, direction) {
-    if (!hero || !about) return;
-    const target = showAbout ? about : hero;
-    const content = target.querySelector(showAbout ? ".about-grid" : ".hero-grid");
+  const portfolioViews = [hero, about, screenshotsView, contactView].filter(Boolean);
+  const viewSlugs = { hero: "home", about: "bio", "selected-work": "screenshots", contact: "contact" };
+  const slugViews = { home: "hero", bio: "about", screenshots: "selected-work", contact: "contact" };
+  const viewContent = { hero: ".hero-grid", about: ".about-grid", "selected-work": ".work-shell", contact: ".contact-shell" };
 
-    hero.classList.toggle("is-active", !showAbout);
-    hero.classList.toggle("hidden", showAbout);
-    hero.setAttribute("aria-hidden", String(showAbout));
-    about.classList.toggle("is-active", showAbout);
-    about.classList.toggle("hidden", !showAbout);
-    about.setAttribute("aria-hidden", String(!showAbout));
+  function currentViewFromHash() {
+    const slug = String(window.location.hash || "").replace(/^#/, "").toLowerCase();
+    return slugViews[slug] || "hero";
+  }
 
+  function setView(view, direction, updateHistory = true) {
+    const viewId = typeof view === "boolean" ? (view ? "about" : "hero") : view;
+    const target = portfolioViews.find((item) => item.id === viewId);
+    if (!target) return;
+
+    portfolioViews.forEach((item) => {
+      const active = item === target;
+      item.classList.toggle("is-active", active);
+      item.classList.toggle("hidden", !active);
+      item.setAttribute("aria-hidden", String(!active));
+      if (active) item.scrollTop = 0;
+    });
+
+    document.querySelectorAll("[data-view-target]").forEach((control) => {
+      const active = control.dataset.viewTarget === viewId;
+      if (active) control.setAttribute("aria-current", "page");
+      else control.removeAttribute("aria-current");
+    });
+
+    const content = target.querySelector(viewContent[viewId] || "h1");
     if (content && !reduceMotion && typeof content.animate === "function") {
-      const fromX = direction === "left" ? 30 : direction === "right" ? -30 : 0;
+      const fromX = direction === "right" ? -26 : 26;
       content.animate([
-        { opacity: .72, transform: "translate3d(" + fromX + "px, 8px, 0)", filter: "blur(3px)" },
+        { opacity: .68, transform: "translate3d(" + fromX + "px, 10px, 0)", filter: "blur(3px)" },
         { opacity: 1, transform: "translate3d(0, 0, 0)", filter: "blur(0)" }
-      ], { duration: 390, easing: "cubic-bezier(.22,.8,.22,1)" });
+      ], { duration: 420, easing: "cubic-bezier(.22,.8,.22,1)" });
     }
 
-    if (showAbout && backButton) backButton.focus({ preventScroll: true });
-    if (!showAbout && learnButton) learnButton.focus({ preventScroll: true });
+    if (updateHistory) {
+      const slug = viewSlugs[viewId] || "home";
+      const nextHash = "#" + slug;
+      if (window.location.hash !== nextHash) {
+        window.history.pushState({ portfolioView: viewId }, "", nextHash);
+      }
+    }
   }
+
+  document.querySelectorAll("[data-view-target]").forEach((control) => {
+    control.addEventListener("click", (event) => {
+      if (control.tagName === "A") event.preventDefault();
+      setView(control.dataset.viewTarget, "left");
+    });
+  });
+  if (learnButton) learnButton.addEventListener("click", () => setView("about", "left"));
+  if (backButton) backButton.addEventListener("click", () => setView("hero", "right"));
+  if (aboutHome) aboutHome.addEventListener("click", (event) => {
+    event.preventDefault();
+    setView("hero", "right");
+  });
+  window.addEventListener("popstate", () => setView(currentViewFromHash(), "right", false));
+  window.addEventListener("hashchange", () => setView(currentViewFromHash(), "right", false));
+  setView(currentViewFromHash(), "left", false);
 
   function setupFingerDepth() {
     const visual = document.querySelector(".hero-visual");
@@ -190,14 +231,8 @@
   }
 
   if (year) year.textContent = String(new Date().getFullYear());
-  if (learnButton) learnButton.addEventListener("click", () => setView(true, "left"));
-  if (backButton) backButton.addEventListener("click", () => setView(false, "right"));
-  if (aboutHome) aboutHome.addEventListener("click", (event) => {
-    event.preventDefault();
-    setView(false, "right");
-  });
-  const storyNav = document.getElementById("nav-story");
-  if (storyNav) storyNav.addEventListener("click", () => setView(true, "left"));
+  const contactYear = document.getElementById("contact-year");
+  if (contactYear) contactYear.textContent = String(new Date().getFullYear());
 
   function openPrivateStudio() {
     window.location.assign("/admin");
@@ -417,29 +452,25 @@
   function applyWorkshotManifest(manifest) {
     const screenshots = manifest && manifest.screenshots && typeof manifest.screenshots === "object"
       ? manifest.screenshots : {};
-    document.querySelectorAll(".site-screenshot[data-workshot-key]").forEach((fallback) => {
-      const shot = screenshots[fallback.dataset.workshotKey];
-      if (!shot || !shot.url || fallback.dataset.liveWorkshotUrl === shot.url) return;
+    document.querySelectorAll(".site-screenshot[data-workshot-key][data-workshot-device]").forEach((image) => {
+      const shot = screenshots[image.dataset.workshotKey];
+      if (!shot) return;
+      const isMobile = image.dataset.workshotDevice === "mobile";
+      const variant = isMobile
+        ? (shot.mobile || (shot.mobileUrl ? { url: shot.mobileUrl } : null))
+        : (shot.desktop || (shot.desktopUrl ? { url: shot.desktopUrl } : shot.url ? { url: shot.url } : null));
+      const url = variant && variant.url;
+      if (!url || image.dataset.liveWorkshotUrl === url) return;
 
-      const preview = fallback.closest(".work-preview");
-      if (!preview) return;
-      const layer = new Image();
-      layer.className = "site-screenshot-live";
-      layer.alt = "";
-      layer.setAttribute("aria-hidden", "true");
-      layer.decoding = "async";
-      layer.onload = () => {
-        const previousLayers = Array.from(preview.querySelectorAll(".site-screenshot-live"));
-        const tag = preview.querySelector(".preview-tag");
-        if (tag) preview.insertBefore(layer, tag);
-        else preview.appendChild(layer);
-        requestAnimationFrame(() => layer.classList.add("is-visible"));
-        fallback.dataset.liveWorkshotUrl = shot.url;
-        window.setTimeout(() => previousLayers.forEach((oldLayer) => oldLayer.remove()), 720);
-        preview.classList.add("preview-loaded");
+      const preload = new Image();
+      preload.decoding = "async";
+      preload.onload = () => {
+        image.src = url;
+        image.dataset.liveWorkshotUrl = url;
+        image.closest(".work-card")?.classList.add("preview-loaded");
       };
-      layer.onerror = () => layer.remove();
-      layer.src = shot.url;
+      preload.onerror = () => console.warn("A saved portfolio screenshot could not be loaded.", image.dataset.workshotKey, image.dataset.workshotDevice);
+      preload.src = url;
     });
   }
 
@@ -506,21 +537,99 @@
     }
   }
 
-  const workCards = document.querySelectorAll(".work-card");
-  if (!reduceMotion && "IntersectionObserver" in window) {
-    const workObserver = new IntersectionObserver((entries, observer) => {
-      entries.forEach((entry) => {
-        if (!entry.isIntersecting) return;
-        entry.target.classList.add("is-visible");
-        observer.unobserve(entry.target);
-      });
-    }, { threshold: 0.14, rootMargin: "0px 0px -35px 0px" });
-    workCards.forEach((card, index) => {
-      card.classList.add("has-motion");
-      card.style.setProperty("--reveal-delay", Math.min(index * 85, 255) + "ms");
-      workObserver.observe(card);
+  const workCards = Array.from(document.querySelectorAll(".work-card"));
+  const previewStates = new WeakMap();
+  const visibleWorkCards = new Set();
+
+  function stopPreviewAutoScroll(card) {
+    const state = previewStates.get(card);
+    if (!state) return;
+    state.visible = false;
+    if (state.timer) window.clearTimeout(state.timer);
+    if (state.animation) state.animation.cancel();
+    state.timer = null;
+    state.animation = null;
+    card.querySelectorAll(".device-screen .site-screenshot").forEach((image) => {
+      image.style.transform = "";
     });
   }
+
+  function activePreviewScreen(card) {
+    return Array.from(card.querySelectorAll(".device-screen")).find((screen) => screen.getClientRects().length > 0);
+  }
+
+  async function runPreviewScrollCycle(card, state) {
+    if (!state.visible || document.visibilityState !== "visible" || reduceMotion) return;
+    const screen = activePreviewScreen(card);
+    const image = screen && screen.querySelector(".site-screenshot");
+    if (!screen || !image || !image.complete || image.naturalHeight < 2) {
+      state.timer = window.setTimeout(() => runPreviewScrollCycle(card, state), 1800);
+      return;
+    }
+    const distance = Math.max(0, image.getBoundingClientRect().height - screen.clientHeight);
+    if (distance < 18) return;
+
+    const duration = Math.max(10000, Math.min(32000, distance * 15));
+    const down = image.animate(
+      [{ transform: "translate3d(0,0,0)" }, { transform: "translate3d(0,-" + distance + "px,0)" }],
+      { duration, easing: "linear", fill: "forwards" }
+    );
+    state.animation = down;
+    try { await down.finished; } catch { return; }
+    if (!state.visible || document.visibilityState !== "visible") return;
+
+    const up = image.animate(
+      [{ transform: "translate3d(0,-" + distance + "px,0)" }, { transform: "translate3d(0,0,0)" }],
+      { duration, easing: "linear", fill: "forwards" }
+    );
+    state.animation = up;
+    try { await up.finished; } catch { return; }
+    if (state.visible && document.visibilityState === "visible") runPreviewScrollCycle(card, state);
+  }
+
+  function startPreviewAutoScroll(card) {
+    if (reduceMotion) return;
+    let state = previewStates.get(card);
+    if (!state) {
+      state = { visible: false, timer: null, animation: null };
+      previewStates.set(card, state);
+    }
+    state.visible = true;
+    if (state.timer) window.clearTimeout(state.timer);
+    if (state.animation) state.animation.cancel();
+    state.timer = window.setTimeout(() => runPreviewScrollCycle(card, state), 10000);
+  }
+
+  if (!reduceMotion && "IntersectionObserver" in window) {
+    const workObserver = new IntersectionObserver((entries) => {
+      entries.forEach((entry) => {
+        const card = entry.target;
+        if (entry.isIntersecting && entry.intersectionRatio >= .28) {
+          card.classList.add("is-visible");
+          visibleWorkCards.add(card);
+          startPreviewAutoScroll(card);
+        } else {
+          visibleWorkCards.delete(card);
+          stopPreviewAutoScroll(card);
+        }
+      });
+    }, { threshold: [0, .28, .55], rootMargin: "0px 0px -20px 0px" });
+    workCards.forEach((card, index) => {
+      card.classList.add("has-motion");
+      card.style.setProperty("--reveal-delay", Math.min(index * 90, 270) + "ms");
+      workObserver.observe(card);
+    });
+  } else {
+    workCards.forEach((card) => card.classList.add("is-visible"));
+  }
+
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState !== "visible") {
+      visibleWorkCards.forEach(stopPreviewAutoScroll);
+    } else {
+      visibleWorkCards.forEach(startPreviewAutoScroll);
+    }
+  });
 
   document.querySelectorAll(".site-screenshot").forEach((image) => {
     image.addEventListener("error", () => image.closest(".work-preview")?.classList.add("preview-unavailable"), { once: true });

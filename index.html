@@ -12,7 +12,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link rel="preconnect" href="https://res.cloudinary.com" />
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Newsreader:ital,opsz,wght@0,6..72,400..700;1,6..72,400..600&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="styles.css?v=portfolio-refresh-20261224" />
   <link rel="manifest" href="/api/manifest" />
 </head>
 <body>
@@ -44,29 +44,19 @@
   <main>
     <section id="hero" class="view is-active" aria-hidden="false">
       <div class="page-frame">
-        <header class="topbar">
-          <a class="brand" href="#hero" aria-label="Fabrice IGIRANEZA home">
-            <span class="brand-mark">FI</span>
-            <span class="brand-name"><strong data-content="personName">Fabrice IGIRANEZA</strong><small data-content="brandSubtitle">TOURISM &amp; SAFARI MANAGEMENT</small></span>
-          </a>
-          <div class="topbar-right">
-            <nav class="site-nav" aria-label="Primary navigation">
-              <a class="nav-link" href="#selected-work">Selected work <span>01</span></a>
-              <button class="nav-link" id="nav-story" type="button">About <span>02</span></button>
-              <a class="nav-link" href="mailto:fabriceigiraneza36@gmail.com">Contact <svg class="icon"><use href="#icon-arrow-up-right"/></svg></a>
-            </nav>
-            <span class="availability"><span class="availability-dot"></span> <span data-content="availability">Curating East African journeys</span></span>
-            <a class="top-contact" href="mailto:fabriceigiraneza36@gmail.com" aria-label="Email Fabrice">
-              <svg class="icon"><use href="#icon-arrow-up-right"/></svg>
-            </a>
-          </div>
-        </header>
+        <header class="topbar portfolio-topbar">
+  <a class="brand" href="#home" data-view-target="hero" aria-label="Fabrice IGIRANEZA home">
+    <span class="brand-mark">FI</span><span class="brand-name"><strong data-content="personName">Fabrice IGIRANEZA</strong><small data-content="brandSubtitle">TOURISM &amp; SAFARI MANAGEMENT</small></span>
+  </a>
+  <div class="topbar-right"><nav class="site-nav" aria-label="Primary navigation">
+    <button class="nav-link" type="button" data-view-target="hero" aria-current="page">Home</button><button class="nav-link" type="button" data-view-target="about">Bio</button><button class="nav-link" type="button" data-view-target="selected-work">Screenshots</button><button class="nav-link" type="button" data-view-target="contact">Contact</button>
+  </nav><a class="top-contact" data-content-href="email" href="mailto:fabriceigiraneza36@gmail.com" aria-label="Contact Fabrice"><span>Let’s talk</span><svg class="icon"><use href="#icon-arrow-up-right"/></svg></a></div>
+</header>
 
-        <a class="mobile-preview-link" href="#selected-work">See Altuvera live previews <svg class="icon"><use href="#icon-arrow-down"/></svg></a>
+        <button class="mobile-preview-link" type="button" data-view-target="selected-work">View the work <svg class="icon"><use href="#icon-arrow-down"/></svg></button>
 
         <div class="hero-grid">
           <div class="hero-copy">
-            <div class="eyebrow"><span class="eyebrow-rule"></span> <span data-content="heroEyebrow">TOURISM · SAFARI OPERATIONS · EAST AFRICA</span></div>
             <p class="hero-time" id="visitor-clock" aria-live="off">Loading local time…</p>
             <h1 class="hero-title"><span>Curating journeys</span><span class="hero-name">across <em>East Africa.</em></span></h1>
             <p class="hero-role" data-content="heroRoleLine">Fabrice IGIRANEZA · Tourism Specialist · Founder &amp; Managing Director, Altuvera Safaris</p>
@@ -93,13 +83,11 @@
             <div class="portrait-frame">
               <img class="portrait-image" data-site-asset="hero-portrait" src="https://res.cloudinary.com/mcrxhhen/image/upload/c_fill,g_face,w_1000,h_1200,b_rgb:080a09,f_auto,q_auto/v1797329529/ce0f3517ca896eac7772cadf4c67aa0d41/team/53e01752-e3fa-4f14-8faa-8dd5fa0f23ec-1797329528671-u2hvku.jpg" alt="Fabrice IGIRANEZA" fetchpriority="high" />
               <div class="portrait-overlay"></div>
-              <div class="portrait-topline"><span>TOURISM LEADERSHIP</span><span>RWANDA · EAST AFRICA</span></div>
               <div class="portrait-caption"><span data-content="portraitRole">FOUNDER &amp; MANAGING DIRECTOR</span><strong data-content="portraitBrand">ALTUVERA SAFARIS</strong></div>
             </div>
             <div class="location-card">
               <span class="location-icon"><svg class="icon"><use href="#icon-map-pin"/></svg></span>
               <span class="location-copy"><small id="visitor-location-label">CURRENT AREA</small><strong id="visitor-location">Allow location to identify your area…</strong></span>
-              <span class="location-line"></span>
             </div>
             
           </div>
@@ -107,72 +95,18 @@
 
       </div>
 
-    <section class="work-section" id="selected-work" aria-labelledby="work-title">
-      <div class="work-shell">
-        <header class="work-heading">
-          <div class="eyebrow"><span class="eyebrow-rule"></span><span>ALTUVERA SAFARIS · LIVE CAPTURES</span></div>
-          <h2 id="work-title">See Altuvera in <em>action.</em></h2>
-          <p class="work-subtitle">Saved previews appear immediately, then fresh captures from the live site fade in as soon as they are ready.</p>
-          <span class="work-sync-status" id="preview-sync-status" aria-live="polite">Showing the latest saved previews</span>
-        </header>
-        <div class="work-grid">
-          <article class="work-card">
-            <a class="work-preview" href="https://www.altuverasafaris.com/" target="_blank" rel="noopener noreferrer" aria-label="Open the Altuvera Safaris homepage">
-              <img class="site-screenshot" data-workshot-key="altuvera-home" src="https://pub-f48ee2024d3a41c5ba0bc4e7b2fe6c38.r2.dev/portfolio/workshots/v2/altuvera-home.jpg" alt="Live screenshot of the Altuvera Safaris homepage, showing its brand landing page and featured destinations" loading="lazy" decoding="async" />
-              <span class="preview-tag">VIEW SITE <svg class="icon"><use href="#icon-arrow-up-right"/></svg></span>
-            </a>
-            <div class="work-card-meta">
-              <div><span class="work-category">01 · BRAND EXPERIENCE</span><h3>Altuvera Safaris</h3><p>The brand experience and featured East African journeys.</p></div>
-              <a class="work-open" href="https://www.altuverasafaris.com/" target="_blank" rel="noopener noreferrer" aria-label="Visit Altuvera Safaris homepage"><svg class="icon"><use href="#icon-arrow-up-right"/></svg></a>
-            </div>
-          </article>
-          <article class="work-card">
-            <a class="work-preview" href="https://www.altuverasafaris.com/destinations" target="_blank" rel="noopener noreferrer" aria-label="Open Altuvera's destinations catalogue">
-              <img class="site-screenshot" data-workshot-key="altuvera-destinations" src="https://pub-f48ee2024d3a41c5ba0bc4e7b2fe6c38.r2.dev/portfolio/workshots/v2/altuvera-destinations.jpg" alt="Live screenshot of Altuvera's destinations catalogue, with country selection and East African destination cards" loading="lazy" decoding="async" />
-              <span class="preview-tag">VIEW SITE <svg class="icon"><use href="#icon-arrow-up-right"/></svg></span>
-            </a>
-            <div class="work-card-meta">
-              <div><span class="work-category">02 · DESTINATION DISCOVERY</span><h3>Explore East Africa</h3><p>Country selection and a browsable destination catalogue.</p></div>
-              <a class="work-open" href="https://www.altuverasafaris.com/destinations" target="_blank" rel="noopener noreferrer" aria-label="Visit Altuvera destinations"><svg class="icon"><use href="#icon-arrow-up-right"/></svg></a>
-            </div>
-          </article>
-          <article class="work-card">
-            <a class="work-preview" href="https://www.altuverasafaris.com/destinations/volcanoes-national-park" target="_blank" rel="noopener noreferrer" aria-label="Open the Volcanoes National Park guide">
-              <img class="site-screenshot" data-workshot-key="volcanoes-national-park" src="https://pub-f48ee2024d3a41c5ba0bc4e7b2fe6c38.r2.dev/portfolio/workshots/v2/volcanoes-national-park.jpg" alt="Live screenshot of Altuvera's Volcanoes National Park guide for gorilla trekking in Rwanda" loading="lazy" decoding="async" />
-              <span class="preview-tag">VIEW SITE <svg class="icon"><use href="#icon-arrow-up-right"/></svg></span>
-            </a>
-            <div class="work-card-meta">
-              <div><span class="work-category">03 · GORILLA TREKKING</span><h3>Volcanoes National Park</h3><p>A detailed destination guide for Rwanda’s mountain gorilla region.</p></div>
-              <a class="work-open" href="https://www.altuverasafaris.com/destinations/volcanoes-national-park" target="_blank" rel="noopener noreferrer" aria-label="Visit the Volcanoes National Park guide"><svg class="icon"><use href="#icon-arrow-up-right"/></svg></a>
-            </div>
-          </article>
-          <article class="work-card">
-            <a class="work-preview" href="https://www.altuverasafaris.com/about" target="_blank" rel="noopener noreferrer" aria-label="Open Altuvera's about page">
-              <img class="site-screenshot" data-workshot-key="altuvera-about" src="https://pub-f48ee2024d3a41c5ba0bc4e7b2fe6c38.r2.dev/portfolio/workshots/v2/altuvera-about.jpg" alt="Live screenshot of Altuvera's about page, showing the company story, mission and team" loading="lazy" decoding="async" />
-              <span class="preview-tag">VIEW SITE <svg class="icon"><use href="#icon-arrow-up-right"/></svg></span>
-            </a>
-            <div class="work-card-meta">
-              <div><span class="work-category">04 · PEOPLE &amp; PURPOSE</span><h3>Our story</h3><p>The company’s mission, team and Rwanda-born perspective.</p></div>
-              <a class="work-open" href="https://www.altuverasafaris.com/about" target="_blank" rel="noopener noreferrer" aria-label="Visit Altuvera about page"><svg class="icon"><use href="#icon-arrow-up-right"/></svg></a>
-            </div>
-          </article>
-        </div>
-      </div>
-    </section>
-
     </section>
 
     <section id="about" class="view hidden" aria-hidden="true">
       <div class="page-frame about-frame">
-        <header class="topbar">
-          <a class="brand" href="#hero" id="about-home" aria-label="Return to home">
-            <span class="brand-mark">FI</span>
-            <span class="brand-name"><strong data-content="personName">Fabrice IGIRANEZA</strong><small data-content="brandSubtitle">PERSONAL PORTFOLIO</small></span>
-          </a>
-          <button class="top-contact back-control" id="btn-back" type="button" aria-label="Back to home">
-            <svg class="icon"><use href="#icon-arrow-left"/></svg><span>Back to home</span>
-          </button>
-        </header>
+        <header class="topbar portfolio-topbar">
+  <a class="brand" href="#home" data-view-target="hero" aria-label="Fabrice IGIRANEZA home">
+    <span class="brand-mark">FI</span><span class="brand-name"><strong data-content="personName">Fabrice IGIRANEZA</strong><small data-content="brandSubtitle">TOURISM &amp; SAFARI MANAGEMENT</small></span>
+  </a>
+  <div class="topbar-right"><nav class="site-nav" aria-label="Primary navigation">
+    <button class="nav-link" type="button" data-view-target="hero">Home</button><button class="nav-link" type="button" data-view-target="about" aria-current="page">Bio</button><button class="nav-link" type="button" data-view-target="selected-work">Screenshots</button><button class="nav-link" type="button" data-view-target="contact">Contact</button>
+  </nav><a class="top-contact" data-content-href="email" href="mailto:fabriceigiraneza36@gmail.com" aria-label="Contact Fabrice"><span>Let’s talk</span><svg class="icon"><use href="#icon-arrow-up-right"/></svg></a></div>
+</header>
 
         <div class="about-grid">
           <div class="about-visual">
@@ -181,11 +115,9 @@
               <div class="about-photo-shade"></div>
               <div class="about-photo-label"><span>F</span><span>TOURISM SPECIALIST</span></div>
             </div>
-            <div class="about-side-note">RWANDA · EAST AFRICA</div>
           </div>
 
           <div class="about-copy">
-            <div class="eyebrow"><span class="eyebrow-rule"></span> <span data-content="aboutEyebrow">ABOUT FABRICE</span></div>
             <h2 class="about-title"><span data-content="aboutTitleLead">Tourism is</span> <em data-content="aboutTitleAccent">about people and place.</em></h2>
             <p class="about-lead" data-content="aboutLead">I’m Fabrice IGIRANEZA, a tourism specialist and the founder and managing director of Altuvera Safaris.</p>
             <p class="about-paragraph" data-content="aboutParagraph1">I lead the company’s direction and management, shaping safari and travel experiences across Rwanda and East Africa. Our journeys include gorilla trekking, wildlife safaris, mountain adventures and cultural experiences.</p>
@@ -207,8 +139,78 @@
 
       </div>
     </section>
+    <section id="selected-work" class="view hidden screenshots-view" aria-hidden="true">
+      <div class="portfolio-page-shell">
+        <header class="topbar portfolio-topbar">
+  <a class="brand" href="#home" data-view-target="hero" aria-label="Fabrice IGIRANEZA home">
+    <span class="brand-mark">FI</span><span class="brand-name"><strong data-content="personName">Fabrice IGIRANEZA</strong><small data-content="brandSubtitle">TOURISM &amp; SAFARI MANAGEMENT</small></span>
+  </a>
+  <div class="topbar-right"><nav class="site-nav" aria-label="Primary navigation">
+    <button class="nav-link" type="button" data-view-target="hero">Home</button><button class="nav-link" type="button" data-view-target="about">Bio</button><button class="nav-link" type="button" data-view-target="selected-work" aria-current="page">Screenshots</button><button class="nav-link" type="button" data-view-target="contact">Contact</button>
+  </nav><a class="top-contact" data-content-href="email" href="mailto:fabriceigiraneza36@gmail.com" aria-label="Contact Fabrice"><span>Let’s talk</span><svg class="icon"><use href="#icon-arrow-up-right"/></svg></a></div>
+</header>
+        <div class="work-shell">
+          <header class="work-heading">
+            <h1 id="work-title">The work, <em>in view.</em></h1>
+            <p class="work-subtitle">Explore the digital experience built for Altuvera Safaris, from the first impression to destination discovery.</p>
+            <span class="work-sync-status sr-only" id="preview-sync-status" aria-live="polite">Showing the latest saved previews</span>
+          </header>
+          <div class="work-grid"><article class="work-card">
+  <div class="work-card-heading"><h2>Altuvera Safaris</h2><a class="work-open" href="https://www.altuverasafaris.com/" target="_blank" rel="noopener noreferrer" aria-label="Open Altuvera Safaris on Altuvera Safaris"><svg class="icon"><use href="#icon-arrow-up-right"/></svg></a></div>
+  <div class="work-preview device-stage">
+    <div class="device-laptop" aria-label="Laptop preview"><div class="laptop-screen-shell"><span class="laptop-camera"></span><div class="device-screen"><img class="site-screenshot desktop-shot" data-workshot-key="altuvera-home" data-workshot-device="desktop" src="https://pub-f48ee2024d3a41c5ba0bc4e7b2fe6c38.r2.dev/portfolio/workshots/v2/altuvera-home.jpg" alt="Altuvera Safaris shown in a desktop browser" loading="lazy" decoding="async" /></div></div><div class="laptop-base"><span></span></div></div>
+    <div class="device-phone" aria-label="Phone preview"><div class="phone-bezel"><span class="phone-island"></span><div class="device-screen"><img class="site-screenshot mobile-shot" data-workshot-key="altuvera-home" data-workshot-device="mobile" src="https://pub-f48ee2024d3a41c5ba0bc4e7b2fe6c38.r2.dev/portfolio/workshots/v2/altuvera-home.jpg" alt="Altuvera Safaris shown in a mobile browser" loading="lazy" decoding="async" /></div><span class="phone-home-indicator"></span></div></div>
+  </div>
+</article>
+<article class="work-card">
+  <div class="work-card-heading"><h2>Destinations</h2><a class="work-open" href="https://www.altuverasafaris.com/destinations" target="_blank" rel="noopener noreferrer" aria-label="Open Destinations on Altuvera Safaris"><svg class="icon"><use href="#icon-arrow-up-right"/></svg></a></div>
+  <div class="work-preview device-stage">
+    <div class="device-laptop" aria-label="Laptop preview"><div class="laptop-screen-shell"><span class="laptop-camera"></span><div class="device-screen"><img class="site-screenshot desktop-shot" data-workshot-key="altuvera-destinations" data-workshot-device="desktop" src="https://pub-f48ee2024d3a41c5ba0bc4e7b2fe6c38.r2.dev/portfolio/workshots/v2/altuvera-destinations.jpg" alt="Destinations shown in a desktop browser" loading="lazy" decoding="async" /></div></div><div class="laptop-base"><span></span></div></div>
+    <div class="device-phone" aria-label="Phone preview"><div class="phone-bezel"><span class="phone-island"></span><div class="device-screen"><img class="site-screenshot mobile-shot" data-workshot-key="altuvera-destinations" data-workshot-device="mobile" src="https://pub-f48ee2024d3a41c5ba0bc4e7b2fe6c38.r2.dev/portfolio/workshots/v2/altuvera-destinations.jpg" alt="Destinations shown in a mobile browser" loading="lazy" decoding="async" /></div><span class="phone-home-indicator"></span></div></div>
+  </div>
+</article>
+<article class="work-card">
+  <div class="work-card-heading"><h2>Explore</h2><a class="work-open" href="https://www.altuverasafaris.com/explore" target="_blank" rel="noopener noreferrer" aria-label="Open Explore on Altuvera Safaris"><svg class="icon"><use href="#icon-arrow-up-right"/></svg></a></div>
+  <div class="work-preview device-stage">
+    <div class="device-laptop" aria-label="Laptop preview"><div class="laptop-screen-shell"><span class="laptop-camera"></span><div class="device-screen"><img class="site-screenshot desktop-shot" data-workshot-key="altuvera-explore" data-workshot-device="desktop" src="https://pub-f48ee2024d3a41c5ba0bc4e7b2fe6c38.r2.dev/portfolio/workshots/v2/altuvera-explore.jpg" alt="Explore shown in a desktop browser" loading="lazy" decoding="async" /></div></div><div class="laptop-base"><span></span></div></div>
+    <div class="device-phone" aria-label="Phone preview"><div class="phone-bezel"><span class="phone-island"></span><div class="device-screen"><img class="site-screenshot mobile-shot" data-workshot-key="altuvera-explore" data-workshot-device="mobile" src="https://pub-f48ee2024d3a41c5ba0bc4e7b2fe6c38.r2.dev/portfolio/workshots/v2/altuvera-explore.jpg" alt="Explore shown in a mobile browser" loading="lazy" decoding="async" /></div><span class="phone-home-indicator"></span></div></div>
+  </div>
+</article>
+<article class="work-card">
+  <div class="work-card-heading"><h2>About Altuvera</h2><a class="work-open" href="https://www.altuverasafaris.com/about" target="_blank" rel="noopener noreferrer" aria-label="Open About Altuvera on Altuvera Safaris"><svg class="icon"><use href="#icon-arrow-up-right"/></svg></a></div>
+  <div class="work-preview device-stage">
+    <div class="device-laptop" aria-label="Laptop preview"><div class="laptop-screen-shell"><span class="laptop-camera"></span><div class="device-screen"><img class="site-screenshot desktop-shot" data-workshot-key="altuvera-about" data-workshot-device="desktop" src="https://pub-f48ee2024d3a41c5ba0bc4e7b2fe6c38.r2.dev/portfolio/workshots/v2/altuvera-about.jpg" alt="About Altuvera shown in a desktop browser" loading="lazy" decoding="async" /></div></div><div class="laptop-base"><span></span></div></div>
+    <div class="device-phone" aria-label="Phone preview"><div class="phone-bezel"><span class="phone-island"></span><div class="device-screen"><img class="site-screenshot mobile-shot" data-workshot-key="altuvera-about" data-workshot-device="mobile" src="https://pub-f48ee2024d3a41c5ba0bc4e7b2fe6c38.r2.dev/portfolio/workshots/v2/altuvera-about.jpg" alt="About Altuvera shown in a mobile browser" loading="lazy" decoding="async" /></div><span class="phone-home-indicator"></span></div></div>
+  </div>
+</article></div>
+        </div>
+        <footer class="portfolio-footer"><span>© <span id="year"></span> Fabrice IGIRANEZA</span><button type="button" data-view-target="contact">Contact <svg class="icon"><use href="#icon-arrow-up-right"/></svg></button></footer>
+      </div>
+    </section>
+
+    <section id="contact" class="view hidden contact-view" aria-hidden="true">
+      <div class="portfolio-page-shell">
+        <header class="topbar portfolio-topbar">
+  <a class="brand" href="#home" data-view-target="hero" aria-label="Fabrice IGIRANEZA home">
+    <span class="brand-mark">FI</span><span class="brand-name"><strong data-content="personName">Fabrice IGIRANEZA</strong><small data-content="brandSubtitle">TOURISM &amp; SAFARI MANAGEMENT</small></span>
+  </a>
+  <div class="topbar-right"><nav class="site-nav" aria-label="Primary navigation">
+    <button class="nav-link" type="button" data-view-target="hero">Home</button><button class="nav-link" type="button" data-view-target="about">Bio</button><button class="nav-link" type="button" data-view-target="selected-work">Screenshots</button><button class="nav-link" type="button" data-view-target="contact" aria-current="page">Contact</button>
+  </nav><a class="top-contact" data-content-href="email" href="mailto:fabriceigiraneza36@gmail.com" aria-label="Contact Fabrice"><span>Let’s talk</span><svg class="icon"><use href="#icon-arrow-up-right"/></svg></a></div>
+</header>
+        <div class="contact-shell">
+          <div class="contact-copy"><h1>Let’s create something <em>meaningful.</em></h1><p>For tourism projects, partnerships, collaborations or a conversation about the work, get in touch.</p></div>
+          <div class="contact-methods">
+            <a class="contact-method" data-content-href="email" href="mailto:fabriceigiraneza36@gmail.com"><span class="contact-method-icon"><svg class="icon"><use href="#icon-mail"/></svg></span><span><small>Email</small><strong data-content="email">fabriceigiraneza36@gmail.com</strong></span><svg class="icon contact-arrow"><use href="#icon-arrow-up-right"/></svg></a>
+            <a class="contact-method" data-content-href="whatsappNumber" href="https://wa.me/250792352409" target="_blank" rel="noopener noreferrer"><span class="contact-method-icon"><svg class="icon"><use href="#icon-whatsapp"/></svg></span><span><small>WhatsApp</small><strong>Start a conversation</strong></span><svg class="icon contact-arrow"><use href="#icon-arrow-up-right"/></svg></a>
+          </div>
+        </div>
+        <footer class="portfolio-footer"><span>© <span id="contact-year"></span> Fabrice IGIRANEZA</span><button type="button" data-view-target="hero">Back to home <svg class="icon"><use href="#icon-arrow-up-right"/></svg></button></footer>
+      </div>
+    </section>
+
   </main>
 
-  <script src="script.js" defer></script>
+  <script src="script.js?v=portfolio-refresh-20261224" defer></script>
 </body>
 </html>
