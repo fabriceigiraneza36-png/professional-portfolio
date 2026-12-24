@@ -1468,3 +1468,99 @@ body::before {
 /* Remove abstract tech-style orbit animation in favour of the portrait and place-led composition. */
 .visual-orbit { display: none !important; animation: none !important; }
 .hero-visual { padding-left: 9px; }
+
+
+/* Visitor context, shortcut affordance and live Altuvera preview transitions. */
+.mobile-preview-link { display: none; }
+.work-subtitle {
+  align-self: end;
+  max-width: 420px;
+  margin: 0 0 3px;
+  color: #9cae97;
+  font-size: 13px;
+  line-height: 1.75;
+}
+.work-sync-status {
+  grid-column: 2;
+  justify-self: start;
+  margin-top: -22px;
+  color: #c9e6a0;
+  font: 700 8px var(--font-body);
+  letter-spacing: .12em;
+  text-transform: uppercase;
+}
+.site-screenshot-live {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: top center;
+  opacity: 0;
+  transition: opacity .68s cubic-bezier(.22,.8,.22,1);
+  pointer-events: none;
+}
+.site-screenshot-live.is-visible { opacity: 1; }
+.preview-tag { z-index: 3; }
+.brand, .brand-mark { touch-action: manipulation; }
+
+@media (max-width: 780px) {
+  .mobile-preview-link {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    width: fit-content;
+    min-height: 38px;
+    margin: 20px 0 0;
+    padding: 0 14px;
+    border: 1px solid rgba(201,230,160,.24);
+    border-radius: 999px;
+    background: rgba(201,230,160,.07);
+    color: var(--accent);
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: .035em;
+  }
+  .mobile-preview-link .icon { width: 13px; height: 13px; }
+  .hero-grid { padding-top: 28px; }
+  .hero-time {
+    max-width: 100%;
+    min-height: 14px;
+    font-size: 8px;
+    letter-spacing: .11em;
+    line-height: 1.55;
+  }
+  .hero-visual { padding-bottom: 0; }
+  .location-card {
+    position: relative;
+    inset: auto;
+    width: max-content;
+    max-width: 100%;
+    min-width: min(190px, 100%);
+    margin: -10px 0 0 auto;
+  }
+  .work-heading { display: grid; grid-template-columns: 1fr; gap: 14px; }
+  .work-heading h2 { margin-top: 2px; }
+  .work-subtitle {
+    max-width: 480px;
+    margin: 0;
+    font-size: 11px;
+    line-height: 1.7;
+  }
+  .work-sync-status {
+    grid-column: auto;
+    margin: -3px 0 0;
+    font-size: 7px;
+  }
+}
+@media (max-width: 420px) {
+  .mobile-preview-link { margin-top: 17px; }
+  .hero-grid { padding-top: 25px; }
+  .location-card { min-width: 171px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .site-screenshot-live { transition: none; }
+}

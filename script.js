@@ -203,6 +203,7 @@
     window.location.assign("/admin");
   }
 
+  let lastStudioKeyAt = 0;
   document.addEventListener("keydown", (event) => {
     if (event.key === "Escape" && about && about.classList.contains("is-active")) {
       setView(false, "right");
@@ -212,29 +213,168 @@
     const editing = target && target.closest &&
       target.closest("input, textarea, select, [contenteditable='true']");
     const noModifiers = !event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey;
-    if (!editing && noModifiers && event.key === ".") {
-      event.preventDefault();
+    if (editing || !noModifiers || event.key !== "." || event.repeat) return;
+
+    event.preventDefault();
+    const now = performance.now();
+    if (now - lastStudioKeyAt <= 900) {
+      lastStudioKeyAt = 0;
       openPrivateStudio();
+    } else {
+      lastStudioKeyAt = now;
     }
   });
 
-  const mobileStudioGesture = window.matchMedia("(max-width: 780px), (pointer: coarse)").matches;
-  if (mobileStudioGesture) {
-    document.querySelectorAll(".brand-mark").forEach((mark) => {
-      let taps = 0;
-      let resetTimer = 0;
-      mark.addEventListener("click", (event) => {
+  const homeBrand = document.querySelector("#hero .brand");
+  if (homeBrand) {
+    let lastBrandTapAt = 0;
+    homeBrand.addEventListener("click", (event) => {
+      const now = performance.now();
+      if (now - lastBrandTapAt <= 950) {
         event.preventDefault();
-        taps += 1;
-        window.clearTimeout(resetTimer);
-        if (taps === 3) {
-          taps = 0;
-          openPrivateStudio();
-          return;
-        }
-        resetTimer = window.setTimeout(() => { taps = 0; }, 1500);
+        event.stopImmediatePropagation();
+        lastBrandTapAt = 0;
+        openPrivateStudio();
+        return;
+      }
+      lastBrandTapAt = now;
+    }, true);
+  }
+
+  const visitorClock = document.getElementById("visitor-clock");
+  const visitorLocation = document.getElementById("visitor-location");
+  const previewSyncStatus = document.getElementById("preview-sync-status");
+  let visitorTimeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
+  let visitorCity = "";
+
+  function renderVisitorClock() {
+    if (!visitorClock) return;
+    let timeText;
+    try {
+      timeText = new Intl.DateTimeFormat("en-US", {
+        timeZone: visitorTimeZone,
+        hour: "numeric",
+        minute: "2-digit",
+        second: "2-digit",
+        hour12: true
+      }).format(new Date());
+    } catch {
+      visitorTimeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
+      timeText = new Intl.DateTimeFormat("en-US", {
+        hour: "numeric", minute: "2-digit", second: "2-digit", hour12: true
+      }).format(new Date());
+    }
+    visitorClock.textContent = visitorCity ? timeText + " · " + visitorCity.toUpperCase() : timeText;
+  }
+
+  async function applyVisitorLocation() {
+    renderVisitorClock();
+    window.setInterval(renderVisitorClock, 1000);
+    try {
+      const response = await fetch("/api/visitor-location", {
+        credentials: "same-origin",
+        cache: "no-store",
+        headers: { Accept: "application/json" }
       });
+      if (!response.ok) throw new Error("Visitor location is unavailable.");
+      const place = await response.json();
+      const city = String(place.city || place.region || "").trim();
+      let country = "";
+      if (place.countryCode) {
+        try {
+          country = new Intl.DisplayNames(["en"], { type: "region" }).of(place.countryCode) || "";
+        } catch {
+          country = String(place.countryCode);
+        }
+      }
+      visitorCity = city;
+      visitorTimeZone = String(place.timezone || visitorTimeZone).trim() || visitorTimeZone;
+      if (visitorLocation) {
+        visitorLocation.textContent = [city, country].filter(Boolean).join(", ") || "Location unavailable";
+      }
+      renderVisitorClock();
+    } catch (error) {
+      if (visitorLocation) visitorLocation.textContent = "Location unavailable";
+      console.warn("Visitor location is using the device's local timezone.", error);
+    }
+  }
+
+  function applyWorkshotManifest(manifest) {
+    const screenshots = manifest && manifest.screenshots && typeof manifest.screenshots === "object"
+      ? manifest.screenshots : {};
+    document.querySelectorAll(".site-screenshot[data-workshot-key]").forEach((fallback) => {
+      const shot = screenshots[fallback.dataset.workshotKey];
+      if (!shot || !shot.url || fallback.dataset.liveWorkshotUrl === shot.url) return;
+
+      const preview = fallback.closest(".work-preview");
+      if (!preview) return;
+      const layer = new Image();
+      layer.className = "site-screenshot-live";
+      layer.alt = "";
+      layer.setAttribute("aria-hidden", "true");
+      layer.decoding = "async";
+      layer.onload = () => {
+        const previousLayers = Array.from(preview.querySelectorAll(".site-screenshot-live"));
+        const tag = preview.querySelector(".preview-tag");
+        if (tag) preview.insertBefore(layer, tag);
+        else preview.appendChild(layer);
+        requestAnimationFrame(() => layer.classList.add("is-visible"));
+        fallback.dataset.liveWorkshotUrl = shot.url;
+        window.setTimeout(() => previousLayers.forEach((oldLayer) => oldLayer.remove()), 720);
+        preview.classList.add("preview-loaded");
+      };
+      layer.onerror = () => layer.remove();
+      layer.src = shot.url;
     });
+  }
+
+  async function readWorkshotManifest() {
+    const response = await fetch("/api/workshots/manifest", {
+      credentials: "same-origin",
+      cache: "no-store",
+      headers: { Accept: "application/json" }
+    });
+    if (!response.ok) throw new Error("Live preview manifest unavailable.");
+    const manifest = await response.json();
+    applyWorkshotManifest(manifest);
+    return manifest;
+  }
+
+  function delay(milliseconds) {
+    return new Promise((resolve) => window.setTimeout(resolve, milliseconds));
+  }
+
+  async function refreshWorkshots() {
+    try {
+      let manifest = await readWorkshotManifest();
+      const response = await fetch("/api/workshots/refresh", {
+        method: "POST",
+        credentials: "same-origin",
+        cache: "no-store",
+        headers: { Accept: "application/json" }
+      });
+      if (!response.ok && response.status !== 202) {
+        throw new Error("Live previews could not be refreshed.");
+      }
+      const result = await response.json();
+      let state = result.state || (manifest.status && manifest.status.state) || "ready";
+      if (previewSyncStatus && state === "refreshing") {
+        previewSyncStatus.textContent = "Refreshing the live Altuvera pages";
+      }
+      for (let attempt = 0; attempt < 18 && state === "refreshing"; attempt += 1) {
+        await delay(1200);
+        manifest = await readWorkshotManifest();
+        state = (manifest.status && manifest.status.state) || "ready";
+      }
+      if (previewSyncStatus) {
+        previewSyncStatus.textContent = state === "ready" || state === "partial"
+          ? "Latest captures from Altuvera"
+          : "Showing the latest saved previews";
+      }
+    } catch (error) {
+      if (previewSyncStatus) previewSyncStatus.textContent = "Showing the latest saved previews";
+      console.warn("Portfolio previews are using their saved captures.", error);
+    }
   }
 
   const workCards = document.querySelectorAll(".work-card");
@@ -273,6 +413,8 @@
 
   const imagePromise = applyPortfolioImages();
   const contentPromise = applyPortfolioContent();
+  applyVisitorLocation();
+  refreshWorkshots();
   runLoader();
   Promise.allSettled([imagePromise, contentPromise]).then(() => {
     if (progressBar && !loader?.classList.contains("done")) progressBar.style.width = "100%";
