@@ -350,29 +350,43 @@
   async function refreshWorkshots() {
     try {
       let manifest = await readWorkshotManifest();
-      const response = await fetch("/api/workshots/refresh", {
-        method: "POST",
-        credentials: "same-origin",
-        cache: "no-store",
-        headers: { Accept: "application/json" }
-      });
-      if (!response.ok && response.status !== 202) {
-        throw new Error("Live previews could not be refreshed.");
+      let state = manifest.status && manifest.status.state || "idle";
+
+      for (let job = 0; job < 5; job += 1) {
+        const response = await fetch("/api/workshots/refresh", {
+          method: "POST",
+          credentials: "same-origin",
+          cache: "no-store",
+          headers: { Accept: "application/json" }
+        });
+        const result = await response.json();
+        state = result.state || state;
+
+        if (previewSyncStatus && state === "refreshing") {
+          previewSyncStatus.textContent = "Refreshing live Altuvera previews";
+        }
+
+        if (state === "refreshing") {
+          for (let attempt = 0; attempt < 28; attempt += 1) {
+            await delay(1000);
+            manifest = await readWorkshotManifest();
+            state = manifest.status && manifest.status.state || state;
+            if (state !== "refreshing") break;
+          }
+        } else {
+          manifest = await readWorkshotManifest();
+          state = manifest.status && manifest.status.state || state;
+        }
+
+        if (state === "ready" || state === "partial" || state === "failed") break;
       }
-      const result = await response.json();
-      let state = result.state || (manifest.status && manifest.status.state) || "ready";
-      if (previewSyncStatus && state === "refreshing") {
-        previewSyncStatus.textContent = "Refreshing the live Altuvera pages";
-      }
-      for (let attempt = 0; attempt < 45 && state === "refreshing"; attempt += 1) {
-        await delay(1200);
-        manifest = await readWorkshotManifest();
-        state = (manifest.status && manifest.status.state) || "ready";
-      }
+
       if (previewSyncStatus) {
-        previewSyncStatus.textContent = state === "ready" || state === "partial"
+        previewSyncStatus.textContent = state === "ready"
           ? "Latest captures from Altuvera"
-          : "Showing the latest saved previews";
+          : state === "partial" || state === "failed"
+            ? "Saved previews retained; remaining captures will retry"
+            : "Refreshing live Altuvera previews";
       }
     } catch (error) {
       if (previewSyncStatus) previewSyncStatus.textContent = "Showing the latest saved previews";

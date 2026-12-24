@@ -65,164 +65,200 @@ async function workshotManifest(env) {
   });
 }
 
-async function captureWorkshots(env) {
-  const current = await readJson(env.PORTFOLIO_SHOTS, MANIFEST_KEY, { screenshots: {} });
-  const screenshots = Object.assign({}, current.screenshots || {});
-  const captured = [];
-  const failures = [];
-
-  const results = [];
-  for (let index = 0; index < TARGETS.length; index += 1) {
-    const target = TARGETS[index];
-    try {
-      let image = null;
-      for (let attempt = 0; attempt < 3; attempt += 1) {
-        image = await env.BROWSER.quickAction("screenshot", {
-          url: target.url,
-          viewport: { width: 1440, height: 1000, deviceScaleFactor: 1 },
-          gotoOptions: { waitUntil: "load", timeout: 45000 },
-          waitForTimeout: 1300,
-          screenshotOptions: {
-            type: "jpeg",
-            quality: 84,
-            fullPage: false,
-            encoding: "binary"
-          }
-        });
-        if (image && image.status !== 429) break;
-        if (attempt < 2) {
-          const retryAfter = Number(image && image.headers && image.headers.get("retry-after") || 0) * 1000;
-          const backoff = Math.max(retryAfter, attempt === 0 ? 10000 : 20000);
-          await new Promise((resolve) => setTimeout(resolve, backoff));
-        }
-      }
-
-      if (!image || !image.ok) {
-        const status = image && image.status ? image.status : "unknown";
-        throw new Error("Browser capture failed for " + target.key + " (" + status + ").");
-      }
-      const bytes = await image.arrayBuffer();
-      if (bytes.byteLength < 5000) throw new Error("Capture was unexpectedly small for " + target.key + ".");
-
-      const timestamp = Date.now();
-      const objectKey = "portfolio/workshots/live/" + target.key + "-" + timestamp + ".jpg";
-      const contentType = image.headers.get("content-type") || "image/jpeg";
-      const previousObjectKey = screenshots[target.key] && screenshots[target.key].objectKey || null;
-      const updatedAt = new Date(timestamp).toISOString();
-      const liveEntry = {
-        url: PUBLIC_SHOTS + "/" + objectKey + "?v=" + timestamp,
-        objectKey,
-        updatedAt
-      };
-      await env.PORTFOLIO_SHOTS.put(objectKey, bytes, {
-        httpMetadata: {
-          contentType: contentType.includes("image/") ? contentType : "image/jpeg",
-          cacheControl: "public, max-age=31536000, immutable"
-        }
-      });
-      screenshots[target.key] = liveEntry;
-      await writeJson(env.PORTFOLIO_SHOTS, MANIFEST_KEY, {
-        screenshots,
-        updatedAt
-      });
-      results.push({
-        status: "fulfilled",
-        value: {
-          key: target.key,
-          objectKey,
-          previousObjectKey,
-          url: liveEntry.url,
-          updatedAt
-        }
-      });
-    } catch (error) {
-      results.push({ status: "rejected", reason: error });
-    }
-  }
-
-  for (let index = 0; index < results.length; index += 1) {
-    const result = results[index];
-    if (result.status === "fulfilled") {
-      const item = result.value;
-      captured.push(item);
-      screenshots[item.key] = {
-        url: item.url,
-        objectKey: item.objectKey,
-        updatedAt: item.updatedAt
-      };
-    } else {
-      failures.push({
-        key: TARGETS[index].key,
-        message: String(result.reason && result.reason.message || "Capture failed.")
-      });
-    }
-  }
-
-  const completedAt = new Date().toISOString();
-  if (captured.length) {
-    await writeJson(env.PORTFOLIO_SHOTS, MANIFEST_KEY, {
-      screenshots,
-      updatedAt: completedAt
-    });
-    for (const item of captured) {
-      if (item.previousObjectKey && item.previousObjectKey !== item.objectKey) {
-        await env.PORTFOLIO_SHOTS.delete(item.previousObjectKey).catch(() => {});
-      }
-    }
-  }
-
-  const finalState = {
-    state: captured.length === TARGETS.length ? "ready" : captured.length ? "partial" : "failed",
-    captured: captured.length,
-    total: TARGETS.length,
-    errors: failures,
-    updatedAt: completedAt
-  };
-  await writeJson(env.PORTFOLIO_SHOTS, STATUS_KEY, finalState);
+function staleWorkshotTargets(manifest, now) {
+  const screenshots = manifest && manifest.screenshots || {};
+  return TARGETS.filter((target) => {
+    const entry = screenshots[target.key];
+    const updatedAt = entry && Date.parse(entry.updatedAt || "");
+    return !updatedAt || now - updatedAt >= REFRESH_INTERVAL;
+  });
 }
 
-async function startWorkshotRefresh(request, env, context, incoming) {
+async function captureOneWorkshot(env, target) {
+  const image = await env.BROWSER.quickAction("screenshot", {
+    url: target.url,
+    viewport: { width: 1440, height: 1000, deviceScaleFactor: 1 },
+    gotoOptions: { waitUntil: "domcontentloaded", timeout: 18000 },
+    waitForTimeout: 700,
+    actionTimeout: 25000,
+    screenshotOptions: {
+      type: "jpeg",
+      quality: 84,
+      fullPage: false,
+      encoding: "binary"
+    }
+  });
+
+  if (!image || !image.ok) {
+    const status = image && image.status ? image.status : "unknown";
+    throw new Error("Browser capture failed for " + target.key + " (" + status + ").");
+  }
+
+  const bytes = await image.arrayBuffer();
+  if (bytes.byteLength < 5000) {
+    throw new Error("Capture was unexpectedly small for " + target.key + ".");
+  }
+
+  const current = await readJson(env.PORTFOLIO_SHOTS, MANIFEST_KEY, { screenshots: {} });
+  const screenshots = Object.assign({}, current.screenshots || {});
+  const previousObjectKey = screenshots[target.key] && screenshots[target.key].objectKey || null;
+  const timestamp = Date.now();
+  const objectKey = "portfolio/workshots/live/" + target.key + "-" + timestamp + ".jpg";
+  const updatedAt = new Date(timestamp).toISOString();
+  const entry = {
+    url: PUBLIC_SHOTS + "/" + objectKey + "?v=" + timestamp,
+    objectKey,
+    updatedAt
+  };
+
+  await env.PORTFOLIO_SHOTS.put(objectKey, bytes, {
+    httpMetadata: {
+      contentType: "image/jpeg",
+      cacheControl: "public, max-age=31536000, immutable"
+    }
+  });
+  screenshots[target.key] = entry;
+  await writeJson(env.PORTFOLIO_SHOTS, MANIFEST_KEY, {
+    screenshots,
+    updatedAt
+  });
+
+  if (previousObjectKey && previousObjectKey !== objectKey) {
+    await env.PORTFOLIO_SHOTS.delete(previousObjectKey).catch(() => {});
+  }
+
+  return { key: target.key, ...entry };
+}
+
+async function startWorkshotRefresh(request, env, incoming) {
   const origin = request.headers.get("origin");
   if (origin && origin !== incoming.origin) {
     return jsonResponse({ error: "Origin not allowed." }, 403);
   }
 
-  const state = await readJson(env.PORTFOLIO_SHOTS, STATUS_KEY, { state: "idle" });
+  const [manifest, savedStatus] = await Promise.all([
+    readJson(env.PORTFOLIO_SHOTS, MANIFEST_KEY, { screenshots: {} }),
+    readJson(env.PORTFOLIO_SHOTS, STATUS_KEY, { state: "idle" })
+  ]);
   const now = Date.now();
-  const startedAt = state.startedAt ? Date.parse(state.startedAt) : 0;
-  if (state.state === "refreshing" && startedAt && now - startedAt < 120000) {
-    return jsonResponse({ state: "refreshing", startedAt: state.startedAt }, 202);
-  }
+  const statusAge = savedStatus.updatedAt ? now - Date.parse(savedStatus.updatedAt) : Infinity;
+  const startedAge = savedStatus.startedAt ? now - Date.parse(savedStatus.startedAt) : Infinity;
 
-  const lastCompleted = state.updatedAt ? Date.parse(state.updatedAt) : 0;
-  const cooldown = state.state === "ready"
-    ? REFRESH_INTERVAL
-    : state.state === "partial" || state.state === "failed" ? 60000 : 0;
-  if (lastCompleted && now - lastCompleted < cooldown) {
+  if (savedStatus.state === "refreshing" && startedAge < 60000) {
     return jsonResponse({
-      state: state.state,
-      updatedAt: state.updatedAt,
-      captured: state.captured || 0,
-      total: TARGETS.length
+      state: "refreshing",
+      currentKey: savedStatus.currentKey || null,
+      startedAt: savedStatus.startedAt || null
+    }, 202);
+  }
+
+  let attemptedKeys = Array.isArray(savedStatus.attemptedKeys)
+    ? savedStatus.attemptedKeys.slice() : [];
+  let errors = Array.isArray(savedStatus.errors) ? savedStatus.errors.slice() : [];
+  let captured = Number(savedStatus.captured || 0);
+  let batchStartedAt = savedStatus.batchStartedAt || new Date(now).toISOString();
+
+  if (savedStatus.state === "refreshing" && startedAge >= 60000) {
+    errors.push({
+      key: savedStatus.currentKey || "unknown",
+      message: "The previous capture request did not finish before its execution window ended."
     });
   }
 
-  const running = { state: "refreshing", startedAt: new Date(now).toISOString() };
-  await writeJson(env.PORTFOLIO_SHOTS, STATUS_KEY, running);
-  context.waitUntil(captureWorkshots(env).catch(async (error) => {
-    await writeJson(env.PORTFOLIO_SHOTS, STATUS_KEY, {
-      state: "failed",
-      captured: 0,
-      total: TARGETS.length,
-      errors: [{ message: String(error && error.message || "Capture batch failed.") }],
-      updatedAt: new Date().toISOString()
-    });
-  }));
-  return jsonResponse(running, 202);
-}
+  if (savedStatus.state === "ready" && statusAge < REFRESH_INTERVAL) {
+    return jsonResponse({ state: "ready", remaining: 0, updatedAt: savedStatus.updatedAt });
+  }
 
+  if ((savedStatus.state === "partial" || savedStatus.state === "failed") && statusAge < 60000) {
+    return jsonResponse({
+      state: savedStatus.state,
+      remaining: 0,
+      updatedAt: savedStatus.updatedAt,
+      errors
+    });
+  }
+
+  if (savedStatus.state === "ready" || savedStatus.state === "partial" || savedStatus.state === "failed") {
+    attemptedKeys = [];
+    errors = [];
+    captured = 0;
+    batchStartedAt = new Date(now).toISOString();
+  }
+
+  const stale = staleWorkshotTargets(manifest, now);
+  const target = stale.find((item) => !attemptedKeys.includes(item.key));
+
+  if (!target) {
+    const finalState = errors.length ? "partial" : "ready";
+    const finalStatus = {
+      state: finalState,
+      captured,
+      total: TARGETS.length,
+      attemptedKeys,
+      errors,
+      batchStartedAt,
+      updatedAt: new Date(now).toISOString()
+    };
+    await writeJson(env.PORTFOLIO_SHOTS, STATUS_KEY, finalStatus);
+    return jsonResponse({ ...finalStatus, remaining: 0 });
+  }
+
+  attemptedKeys.push(target.key);
+  const runningStatus = {
+    state: "refreshing",
+    currentKey: target.key,
+    startedAt: new Date(now).toISOString(),
+    batchStartedAt,
+    attemptedKeys,
+    captured,
+    errors
+  };
+  await writeJson(env.PORTFOLIO_SHOTS, STATUS_KEY, runningStatus);
+
+  try {
+    const updated = await captureOneWorkshot(env, target);
+    captured += 1;
+    const refreshedManifest = await readJson(env.PORTFOLIO_SHOTS, MANIFEST_KEY, { screenshots: {} });
+    const remaining = staleWorkshotTargets(refreshedManifest, Date.now())
+      .filter((item) => !attemptedKeys.includes(item.key)).length;
+    const nextState = remaining > 0 ? "queued" : errors.length ? "partial" : "ready";
+    const completedStatus = {
+      state: nextState,
+      captured,
+      total: TARGETS.length,
+      attemptedKeys,
+      errors,
+      batchStartedAt,
+      lastCapturedKey: target.key,
+      updatedAt: new Date().toISOString()
+    };
+    await writeJson(env.PORTFOLIO_SHOTS, STATUS_KEY, completedStatus);
+    return jsonResponse({ ...completedStatus, remaining, updated });
+  } catch (error) {
+    errors.push({
+      key: target.key,
+      message: String(error && error.message || "Capture failed.")
+    });
+    const refreshedManifest = await readJson(env.PORTFOLIO_SHOTS, MANIFEST_KEY, { screenshots: {} });
+    const remaining = staleWorkshotTargets(refreshedManifest, Date.now())
+      .filter((item) => !attemptedKeys.includes(item.key)).length;
+    const nextState = remaining > 0 ? "queued" : "partial";
+    const failedStatus = {
+      state: nextState,
+      captured,
+      total: TARGETS.length,
+      attemptedKeys,
+      errors,
+      batchStartedAt,
+      failedKey: target.key,
+      updatedAt: new Date().toISOString()
+    };
+    await writeJson(env.PORTFOLIO_SHOTS, STATUS_KEY, failedStatus);
+    return jsonResponse({ ...failedStatus, remaining });
+  }
+}
 export default {
-  async fetch(request, env, context) {
+  async fetch(request, env) {
     const incoming = new URL(request.url);
 
     if (incoming.pathname === "/api/visitor-location" && request.method === "GET") {
@@ -234,7 +270,7 @@ export default {
     }
 
     if (incoming.pathname === "/api/workshots/refresh" && request.method === "POST") {
-      return startWorkshotRefresh(request, env, context, incoming);
+      return startWorkshotRefresh(request, env, incoming);
     }
 
     const target = new URL(incoming.pathname + incoming.search, ORIGIN);
