@@ -225,19 +225,22 @@
     }
   });
 
-  const homeBrand = document.querySelector("#hero .brand");
-  if (homeBrand) {
+  const homeBrandMark = document.querySelector("#hero .brand-mark");
+  if (homeBrandMark) {
     let lastBrandTapAt = 0;
-    homeBrand.addEventListener("click", (event) => {
+    homeBrandMark.addEventListener("click", (event) => {
+      event.preventDefault();
+      event.stopPropagation();
       const now = performance.now();
-      if (now - lastBrandTapAt <= 950) {
-        event.preventDefault();
-        event.stopImmediatePropagation();
+      if (now - lastBrandTapAt <= 1100) {
         lastBrandTapAt = 0;
+        homeBrandMark.classList.remove("studio-armed");
         openPrivateStudio();
         return;
       }
       lastBrandTapAt = now;
+      homeBrandMark.classList.add("studio-armed");
+      window.setTimeout(() => homeBrandMark.classList.remove("studio-armed"), 1150);
     }, true);
   }
 

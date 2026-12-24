@@ -1564,3 +1564,14 @@ body::before {
 @media (prefers-reduced-motion: reduce) {
   .site-screenshot-live { transition: none; }
 }
+
+
+/* Tactile confirmation that the first FI tap has armed the studio shortcut. */
+.brand-mark {
+  touch-action: manipulation;
+}
+.brand-mark.studio-armed {
+  border-color: rgba(201, 230, 160, .85);
+  box-shadow: 0 0 0 3px rgba(201, 230, 160, .13), 0 0 24px rgba(201, 230, 160, .18);
+  transform: translateY(-1px);
+}
