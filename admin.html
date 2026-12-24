@@ -10,25 +10,20 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Newsreader:ital,opsz,wght@0,6..72,400..700;1,6..72,400..600&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/admin.css" />
-  <script src="/admin.js" defer></script>
+  <link rel="stylesheet" href="/admin.css?v=studio-auth-modal-20261224" />
+  <script src="/admin.js?v=studio-auth-modal-20261224" defer></script>
 </head>
 <body class="admin-page">
   <div class="auth-view" id="auth-view">
-    <a class="studio-brand" href="/" aria-label="Return to portfolio">
-      <span class="studio-mark">FI</span>
-      <span><strong>Fabrice IGIRANEZA</strong><small>PORTFOLIO STUDIO</small></span>
-    </a>
-    <section class="auth-card">
-      <h1 id="auth-title">Welcome back.</h1>
-      <p class="auth-copy" id="auth-copy">Sign in to manage the images that appear across your portfolio.</p>
-      <form id="login-form" class="auth-form" hidden>
+    <section class="auth-card" role="dialog" aria-modal="true" aria-labelledby="auth-title" aria-describedby="auth-status">
+      <h1 id="auth-title" aria-live="polite">Welcome back!</h1>
+      <form id="login-form" class="auth-form" hidden novalidate>
         <label>Access word
           <input type="password" name="accessWord" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="go" required maxlength="64" placeholder="Enter your access word" />
         </label>
         <button class="primary-button" type="submit"><span>Open studio</span><span class="button-arrow">↗</span></button>
       </form>
-      <form id="setup-form" class="auth-form" hidden>
+      <form id="setup-form" class="auth-form" hidden novalidate>
         <label>One-time setup token
           <input type="password" name="setupToken" autocomplete="off" autocapitalize="none" spellcheck="false" required placeholder="Enter setup token" />
         </label>

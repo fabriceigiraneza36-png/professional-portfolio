@@ -327,3 +327,83 @@ button:focus-visible, input:focus-visible, a:focus-visible { outline: 2px solid 
 .auth-form input { letter-spacing: .015em; }
 .auth-form input::placeholder { opacity: .72; }
 .auth-status:empty { display: none; }
+
+
+/* Centered Portfolio Studio auth dialog — no top brand strip or helper copy. */
+.auth-view {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  min-height: 100vh;
+  min-height: 100svh;
+  padding: 22px;
+  align-items: center;
+  justify-content: center;
+  overflow-x: hidden;
+  overflow-y: auto;
+  background:
+    radial-gradient(ellipse at 50% 35%, rgba(79,132,72,.22), transparent 34rem),
+    rgba(3, 9, 5, .88);
+  -webkit-backdrop-filter: blur(18px);
+  backdrop-filter: blur(18px);
+}
+.auth-card {
+  width: min(100%, 470px);
+  margin: auto;
+  padding: clamp(25px, 6vw, 43px);
+  border: 1px solid rgba(218,239,205,.19);
+  border-radius: 25px;
+  background: linear-gradient(150deg, rgba(16,35,21,.98), rgba(7,19,11,.985));
+  box-shadow: 0 35px 110px rgba(0,0,0,.56), inset 0 1px rgba(255,255,255,.04);
+  animation: auth-modal-in .48s cubic-bezier(.2,.8,.2,1) both;
+}
+.auth-card h1 {
+  min-height: 1.1em;
+  margin: 0 0 27px;
+  color: #f4f7ef;
+  font: 650 clamp(32px, 8vw, 45px)/1.08 var(--display);
+  letter-spacing: -.065em;
+}
+.auth-card h1.is-typewriting::after {
+  content: "";
+  display: inline-block;
+  width: 2px;
+  height: .86em;
+  margin-left: 5px;
+  vertical-align: -.04em;
+  background: var(--green-bright);
+  animation: auth-type-caret .72s steps(1,end) infinite;
+}
+.auth-form { gap: 16px; }
+.auth-form label { gap: 9px; font-size: 12px; }
+.auth-form input {
+  min-height: 54px;
+  padding: 0 16px;
+  border-radius: 14px;
+  font-size: 15px;
+}
+.auth-form .primary-button {
+  min-height: 56px;
+  margin-top: 5px;
+  border-radius: 14px;
+  font-size: 13px;
+}
+.auth-status { margin: 14px 0 0; min-height: 0; }
+.auth-status:empty { display: none; }
+@keyframes auth-modal-in {
+  from { opacity: 0; transform: translateY(16px) scale(.975); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes auth-type-caret { 50% { opacity: 0; } }
+@media (max-width: 520px) {
+  .auth-view { padding: 16px; }
+  .auth-card { padding: 26px 22px; border-radius: 22px; }
+  .auth-card h1 { margin-bottom: 23px; }
+  .auth-form { gap: 14px; }
+  .auth-form input { min-height: 53px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .auth-card { animation: none; }
+  .auth-card h1.is-typewriting::after { animation: none; }
+}

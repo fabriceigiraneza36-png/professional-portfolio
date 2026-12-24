@@ -405,6 +405,17 @@ export default {
       const upstream = await fetch(new Request(target.toString(), init));
       const responseHeaders = new Headers(upstream.headers);
       responseHeaders.set("x-portfolio-edge", "cloudflare");
+      if ([
+        "/admin",
+        "/admin.html",
+        "/admin.js",
+        "/admin.css",
+        "/api/auth"
+      ].includes(incoming.pathname)) {
+        responseHeaders.set("cache-control", "no-store, no-cache, must-revalidate, max-age=0");
+        responseHeaders.set("pragma", "no-cache");
+        responseHeaders.set("expires", "0");
+      }
       responseHeaders.set(
         "x-robots-tag",
         "noindex, nofollow, noarchive, nosnippet, noimageindex"

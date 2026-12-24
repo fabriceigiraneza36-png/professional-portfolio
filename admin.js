@@ -6,7 +6,6 @@
   const loginForm = document.getElementById("login-form");
   const setupForm = document.getElementById("setup-form");
   const authTitle = document.getElementById("auth-title");
-  const authCopy = document.getElementById("auth-copy");
   const authStatus = document.getElementById("auth-status");
   const assetGrid = document.getElementById("asset-grid");
   const studioStatus = document.getElementById("studio-status");
@@ -136,16 +135,53 @@
     clearTimeout(studioMessage.timer);
     studioMessage.timer = setTimeout(() => studioStatus.classList.remove("show"), 3000);
   }
+  function normalizeAccessWord(value) {
+    return String(value || "")
+      .normalize("NFKC")
+      .toLocaleLowerCase("en-US")
+      .replace(/[\\s\\p{Cf}]+/gu, "");
+  }
+
+  let authTitleTimer = null;
+
+  function animateAuthTitle(setup) {
+    if (authTitleTimer) {
+      clearInterval(authTitleTimer);
+      authTitleTimer = null;
+    }
+
+    authTitle.classList.remove("is-typewriting");
+    const text = setup ? "Set up your studio." : "Welcome back!";
+    authTitle.setAttribute("aria-label", text);
+
+    if (setup || reducedMotion) {
+      authTitle.textContent = text;
+      return;
+    }
+
+    authTitle.textContent = "";
+    authTitle.classList.add("is-typewriting");
+    let index = 0;
+    authTitleTimer = window.setInterval(() => {
+      index += 1;
+      authTitle.textContent = text.slice(0, index);
+      if (index >= text.length) {
+        clearInterval(authTitleTimer);
+        authTitleTimer = null;
+        authTitle.classList.remove("is-typewriting");
+      }
+    }, 105);
+  }
+
   function showAuth(setup) {
     authView.hidden = false;
     studioShell.hidden = true;
     loginForm.hidden = setup;
     setupForm.hidden = !setup;
-    authTitle.textContent = setup ? "Choose your access word." : "Welcome back.";
-    authCopy.textContent = setup
-      ? "Set one access word and add a second if you want an alternate."
-      : "Enter your access word to continue.";
+    animateAuthTitle(setup);
     authMessage("");
+    const firstField = (setup ? setupForm : loginForm).querySelector("input");
+    if (firstField) window.setTimeout(() => firstField.focus({ preventScroll: true }), reducedMotion ? 0 : 220);
   }
   function showStudio(user) {
     authView.hidden = true;
@@ -193,6 +229,27 @@
     event.preventDefault();
     const button = setupForm.querySelector("button[type=submit]");
     const form = new FormData(setupForm);
+    const setupToken = String(form.get("setupToken") || "").trim();
+    const accessWord = String(form.get("accessWord") || "");
+    const alternateAccessWord = String(form.get("alternateAccessWord") || "");
+
+    if (!setupToken) {
+      authMessage("Enter your one-time setup token.");
+      setupForm.elements.setupToken.focus();
+      return;
+    }
+    if (!normalizeAccessWord(accessWord)) {
+      authMessage("Choose an access word to continue.");
+      setupForm.elements.accessWord.focus();
+      return;
+    }
+    if (normalizeAccessWord(alternateAccessWord) &&
+        normalizeAccessWord(alternateAccessWord) === normalizeAccessWord(accessWord)) {
+      authMessage("Choose a different second access word.");
+      setupForm.elements.alternateAccessWord.focus();
+      return;
+    }
+
     button.disabled = true;
     button.querySelector("span").textContent = "Creating access…";
     authMessage("");
@@ -202,9 +259,9 @@
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           action: "setup",
-          setupToken: form.get("setupToken"),
-          accessWord: form.get("accessWord"),
-          alternateAccessWord: form.get("alternateAccessWord")
+          setupToken,
+          accessWord,
+          alternateAccessWord
         })
       });
       setupForm.reset();
