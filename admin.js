@@ -172,6 +172,7 @@
       letter.className = "auth-letter";
       letter.textContent = character === " " ? "\u00a0" : character;
       letter.style.setProperty("--letter-index", String(index));
+      letter.style.animationDelay = (index * 72) + "ms";
       authLetters.appendChild(letter);
     });
 
