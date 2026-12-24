@@ -246,6 +246,7 @@
 
   const visitorClock = document.getElementById("visitor-clock");
   const visitorLocation = document.getElementById("visitor-location");
+  const visitorLocationLabel = document.getElementById("visitor-location-label");
   const previewSyncStatus = document.getElementById("preview-sync-status");
   let visitorTimeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
   let visitorCity = "";
@@ -272,38 +273,146 @@
     visitorClock.textContent = placeLabel ? timeText + " · " + placeLabel : timeText;
   }
 
+  function getPreciseDeviceCoordinates() {
+    return new Promise((resolve) => {
+      if (!navigator.geolocation) {
+        resolve(null);
+        return;
+      }
+
+      navigator.geolocation.getCurrentPosition(
+        (position) => {
+          const latitude = Number(position.coords && position.coords.latitude);
+          const longitude = Number(position.coords && position.coords.longitude);
+          if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) {
+            resolve(null);
+            return;
+          }
+          resolve({ latitude, longitude });
+        },
+        () => resolve(null),
+        {
+          enableHighAccuracy: true,
+          timeout: 10000,
+          maximumAge: 120000
+        }
+      );
+    });
+  }
+
+  async function reverseGeocodeVisitor(coordinates) {
+    const query = new URLSearchParams({ localityLanguage: "en" });
+    if (coordinates) {
+      query.set("latitude", String(coordinates.latitude));
+      query.set("longitude", String(coordinates.longitude));
+    }
+
+    // This key-free endpoint is deliberately called from the visitor's browser.
+    // With coordinates, it must receive live coordinates obtained with browser permission.
+    const response = await fetch(
+      "https://api.bigdatacloud.net/data/reverse-geocode-client?" + query.toString(),
+      {
+        method: "GET",
+        mode: "cors",
+        credentials: "omit",
+        cache: "no-store",
+        headers: { Accept: "application/json" }
+      }
+    );
+    if (!response.ok) throw new Error("Reverse geocoding is unavailable (" + response.status + ").");
+    return response.json();
+  }
+
+  async function getNetworkLocationFallback() {
+    const response = await fetch("/api/visitor-location", {
+      credentials: "same-origin",
+      cache: "no-store",
+      headers: { Accept: "application/json" }
+    });
+    if (!response.ok) throw new Error("Network location is unavailable.");
+    const place = await response.json();
+    let countryName = "";
+    if (place.countryCode) {
+      try {
+        countryName = new Intl.DisplayNames(["en"], { type: "region" }).of(place.countryCode) || "";
+      } catch {
+        countryName = String(place.countryCode);
+      }
+    }
+    return {
+      locality: place.city || place.region || "",
+      city: place.city || place.region || "",
+      countryName,
+      timezone: place.timezone || ""
+    };
+  }
+
   async function applyVisitorLocation() {
     renderVisitorClock();
     window.setInterval(renderVisitorClock, 1000);
+    if (visitorLocation) visitorLocation.textContent = "Allow location to identify your area…";
+
+    let coordinates = await getPreciseDeviceCoordinates();
+    let place = null;
+    let precise = false;
+
     try {
-      const response = await fetch("/api/visitor-location", {
-        credentials: "same-origin",
-        cache: "no-store",
-        headers: { Accept: "application/json" }
-      });
-      if (!response.ok) throw new Error("Visitor location is unavailable.");
-      const place = await response.json();
-      const city = String(place.city || place.region || "").trim();
-      let country = "";
-      if (place.countryCode) {
+      place = await reverseGeocodeVisitor(coordinates);
+      precise = Boolean(coordinates && place && place.lookupSource !== "ipGeolocation");
+    } catch (error) {
+      // If GPS reverse lookup is temporarily unavailable, retry with the provider's
+      // client-side IP estimate, which does not require coordinates.
+      if (coordinates) {
         try {
-          country = new Intl.DisplayNames(["en"], { type: "region" }).of(place.countryCode) || "";
+          place = await reverseGeocodeVisitor(null);
         } catch {
-          country = String(place.countryCode);
+          place = null;
         }
       }
-      visitorCity = city;
-      visitorCountry = country;
-      visitorTimeZone = String(place.timezone || visitorTimeZone).trim() || visitorTimeZone;
+      console.warn("Precise visitor reverse geocoding was unavailable.", error);
+    }
+
+    if (!place) {
+      try {
+        place = await getNetworkLocationFallback();
+      } catch (error) {
+        console.warn("Visitor network location is unavailable.", error);
+      }
+    }
+
+    if (place) {
+      const locality = String(place.locality || "").trim();
+      const city = String(place.city || "").trim();
+      const subdivision = String(place.principalSubdivision || "").trim();
+      visitorCity = locality || city || subdivision;
+      visitorCountry = String(place.countryName || "").trim();
+
+      if (!visitorCountry && place.countryCode) {
+        try {
+          visitorCountry = new Intl.DisplayNames(["en"], { type: "region" }).of(place.countryCode) || "";
+        } catch {
+          visitorCountry = String(place.countryCode);
+        }
+      }
+
+      // Use the visitor device's local timezone for the clock, not a capital-city default.
+      visitorTimeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || visitorTimeZone;
+
       if (visitorLocation) {
-        visitorLocation.textContent = [city, country].filter(Boolean).join(", ") || "Location unavailable";
+        visitorLocation.textContent =
+          [visitorCity, visitorCountry].filter(Boolean).join(", ") || "Location unavailable";
+      }
+      if (visitorLocationLabel) {
+        visitorLocationLabel.textContent = precise ? "CURRENT AREA" : "APPROXIMATE AREA";
       }
       renderVisitorClock();
-    } catch (error) {
+    } else {
       if (visitorLocation) visitorLocation.textContent = "Location unavailable";
-      console.warn("Visitor location is using the device's local timezone.", error);
+      if (visitorLocationLabel) visitorLocationLabel.textContent = "LOCATION UNAVAILABLE";
     }
   }
+
+
 
   function applyWorkshotManifest(manifest) {
     const screenshots = manifest && manifest.screenshots && typeof manifest.screenshots === "object"

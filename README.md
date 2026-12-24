@@ -75,3 +75,8 @@ Pushes to `main` trigger production deployments through the connected Vercel pro
 - Direct route: https://portfolio.altuverasafaris.com/admin
 
 The public portfolio remains open to visitors. These shortcuts only open the separate private studio.
+
+
+### Screenshot retention and visitor locality
+- The current live screenshot for each Altuvera page is retained in R2. After a replacement is uploaded and its manifest entry is published, every older timestamped copy for that page is deleted from R2. The old static `workshots/v2` fallbacks are also deleted once all four live images are available; the edge worker rewrites the initial HTML image sources to the active manifest URLs before serving the page.
+- Visitor locality is requested from the browser's Geolocation API. When permission is granted, the browser sends its current coordinates directly to BigDataCloud's client-side reverse-geocoding endpoint so the UI can show suburbs/localities as well as cities. When permission is declined or unavailable, the portfolio falls back to an approximate network location. The clock uses the visitor device's local timezone.

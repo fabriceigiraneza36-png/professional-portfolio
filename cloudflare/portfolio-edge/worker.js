@@ -74,6 +74,89 @@ function staleWorkshotTargets(manifest, now) {
   });
 }
 
+async function listObjectKeys(bucket, prefix) {
+  const keys = [];
+  let cursor;
+  do {
+    const page = await bucket.list({
+      prefix,
+      limit: 1000,
+      ...(cursor ? { cursor } : {})
+    });
+    for (const object of page.objects || []) {
+      if (object && object.key) keys.push(object.key);
+    }
+    cursor = page.truncated ? page.cursor : undefined;
+  } while (cursor);
+  return keys;
+}
+
+async function deleteObjectKeys(bucket, keys) {
+  let deleted = 0;
+  for (let index = 0; index < keys.length; index += 1000) {
+    const batch = keys.slice(index, index + 1000);
+    if (!batch.length) continue;
+    await bucket.delete(batch);
+    deleted += batch.length;
+  }
+  return deleted;
+}
+
+async function removeOlderWorkshotVersions(env, targetKey, activeObjectKey) {
+  const prefix = "portfolio/workshots/live/" + targetKey + "-";
+  const keys = await listObjectKeys(env.PORTFOLIO_SHOTS, prefix);
+  const oldKeys = keys.filter((key) => key !== activeObjectKey);
+  return deleteObjectKeys(env.PORTFOLIO_SHOTS, oldKeys);
+}
+
+async function purgeLegacyFallbacksWhenComplete(env, screenshots) {
+  const allReady = TARGETS.every((target) => {
+    const entry = screenshots && screenshots[target.key];
+    return entry && entry.objectKey && entry.url;
+  });
+  if (!allReady) return 0;
+
+  let removed = 0;
+  for (const target of TARGETS) {
+    const current = screenshots[target.key] && screenshots[target.key].objectKey;
+    if (current) {
+      removed += await removeOlderWorkshotVersions(env, target.key, current);
+    }
+  }
+
+  // The edge worker rewrites the homepage image src values to the active
+  // manifest URLs before these old static fallback files are removed.
+  const legacyKeys = await listObjectKeys(env.PORTFOLIO_SHOTS, "portfolio/workshots/v2/");
+  removed += await deleteObjectKeys(
+    env.PORTFOLIO_SHOTS,
+    legacyKeys.filter((key) => /\\.(?:jpe?g|png|webp)$/i.test(key))
+  );
+  return removed;
+}
+
+function rewriteWorkshotFallbacks(html, screenshots) {
+  let output = html;
+  for (const target of TARGETS) {
+    const entry = screenshots && screenshots[target.key];
+    if (!entry || !entry.url) continue;
+
+    const marker = 'data-workshot-key="' + target.key + '"';
+    const markerIndex = output.indexOf(marker);
+    if (markerIndex < 0) continue;
+
+    const tagEnd = output.indexOf(">", markerIndex);
+    const srcStart = output.indexOf('src="', markerIndex);
+    if (srcStart < 0 || tagEnd < srcStart) continue;
+
+    const srcEnd = output.indexOf('"', srcStart + 5);
+    if (srcEnd < 0 || srcEnd > tagEnd) continue;
+
+    const replacement = 'data-live-workshot-url="' + entry.url + '" src="' + entry.url + '"';
+    output = output.slice(0, srcStart) + replacement + output.slice(srcEnd + 1);
+  }
+  return output;
+}
+
 async function captureOneWorkshot(env, target) {
   const image = await env.BROWSER.quickAction("screenshot", {
     url: target.url,
@@ -123,11 +206,19 @@ async function captureOneWorkshot(env, target) {
     updatedAt
   });
 
-  if (previousObjectKey && previousObjectKey !== objectKey) {
-    await env.PORTFOLIO_SHOTS.delete(previousObjectKey).catch(() => {});
-  }
+  const deletedPreviousVersions = await removeOlderWorkshotVersions(
+    env,
+    target.key,
+    objectKey
+  );
+  const deletedLegacyFallbacks = await purgeLegacyFallbacksWhenComplete(env, screenshots);
 
-  return { key: target.key, ...entry };
+  return {
+    key: target.key,
+    ...entry,
+    deletedPreviousVersions,
+    deletedLegacyFallbacks
+  };
 }
 
 async function startWorkshotRefresh(request, env, incoming) {
@@ -337,7 +428,22 @@ export default {
         }
       }
 
-      return new Response(upstream.body, {
+      let responseBody = upstream.body;
+      const contentType = responseHeaders.get("content-type") || "";
+      if (request.method === "GET" &&
+          incoming.pathname === "/" &&
+          contentType.toLowerCase().includes("text/html")) {
+        const html = await upstream.text();
+        const manifest = await readJson(
+          env.PORTFOLIO_SHOTS,
+          MANIFEST_KEY,
+          { screenshots: {} }
+        );
+        responseBody = rewriteWorkshotFallbacks(html, manifest.screenshots || {});
+        responseHeaders.set("cache-control", "no-store, max-age=0, must-revalidate");
+      }
+
+      return new Response(responseBody, {
         status: upstream.status,
         statusText: upstream.statusText,
         headers: responseHeaders
