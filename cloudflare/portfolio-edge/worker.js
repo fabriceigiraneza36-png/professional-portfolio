@@ -129,7 +129,7 @@ async function purgeLegacyFallbacksWhenComplete(env, screenshots) {
   const legacyKeys = await listObjectKeys(env.PORTFOLIO_SHOTS, "portfolio/workshots/v2/");
   removed += await deleteObjectKeys(
     env.PORTFOLIO_SHOTS,
-    legacyKeys.filter((key) => /\\.(?:jpe?g|png|webp)$/i.test(key))
+    legacyKeys.filter((key) => key.endsWith(".jpg") || key.endsWith(".jpeg") || key.endsWith(".png") || key.endsWith(".webp"))
   );
   return removed;
 }
