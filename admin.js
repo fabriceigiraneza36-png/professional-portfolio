@@ -6,6 +6,9 @@
   const loginForm = document.getElementById("login-form");
   const setupForm = document.getElementById("setup-form");
   const authTitle = document.getElementById("auth-title");
+  const authLetters = document.getElementById("auth-letters");
+  const welcomeIntro = document.getElementById("welcome-intro");
+  const authLoginSurface = document.getElementById("auth-login-surface");
   const authStatus = document.getElementById("auth-status");
   const assetGrid = document.getElementById("asset-grid");
   const workshotGrid = document.getElementById("workshot-grid");
@@ -147,35 +150,52 @@
       .replace(/[\s\p{Cf}]+/gu, "");
   }
 
-  let authTitleTimer = null;
+  let authAnimationTimers = [];
+
+  function clearAuthAnimation() {
+    authAnimationTimers.forEach((timer) => window.clearTimeout(timer));
+    authAnimationTimers = [];
+  }
 
   function animateAuthTitle(setup) {
-    if (authTitleTimer) {
-      clearInterval(authTitleTimer);
-      authTitleTimer = null;
+    clearAuthAnimation();
+    const phrase = setup ? "Set up your studio." : "Welcome back!";
+    authTitle.setAttribute("aria-label", phrase);
+    authLetters.replaceChildren();
+    authLoginSurface.classList.remove("is-revealed");
+    welcomeIntro.hidden = false;
+    welcomeIntro.classList.remove("is-typing", "is-zooming");
+    authTitle.style.setProperty("--auth-letter-count", String(Array.from(phrase).length));
+
+    Array.from(phrase).forEach((character, index) => {
+      const letter = document.createElement("span");
+      letter.className = "auth-letter";
+      letter.textContent = character === " " ? "\u00a0" : character;
+      letter.style.setProperty("--letter-index", String(index));
+      authLetters.appendChild(letter);
+    });
+
+    if (reducedMotion) {
+      welcomeIntro.hidden = true;
+      authLoginSurface.classList.add("is-revealed");
+      return 0;
     }
 
-    authTitle.classList.remove("is-typewriting");
-    const text = setup ? "Set up your studio." : "Welcome back!";
-    authTitle.setAttribute("aria-label", text);
-
-    if (setup || reducedMotion) {
-      authTitle.textContent = text;
-      return;
-    }
-
-    authTitle.textContent = "";
-    authTitle.classList.add("is-typewriting");
-    let index = 0;
-    authTitleTimer = window.setInterval(() => {
-      index += 1;
-      authTitle.textContent = text.slice(0, index);
-      if (index >= text.length) {
-        clearInterval(authTitleTimer);
-        authTitleTimer = null;
-        authTitle.classList.remove("is-typewriting");
-      }
-    }, 105);
+    void welcomeIntro.offsetWidth;
+    welcomeIntro.classList.add("is-typing");
+    const typingDuration = Array.from(phrase).length * 72 + 540;
+    const finishTimer = window.setTimeout(() => {
+      welcomeIntro.classList.remove("is-typing");
+      welcomeIntro.classList.add("is-zooming");
+      authLoginSurface.classList.add("is-revealed");
+      const exitTimer = window.setTimeout(() => {
+        welcomeIntro.hidden = true;
+        welcomeIntro.classList.remove("is-zooming");
+      }, 880);
+      authAnimationTimers.push(exitTimer);
+    }, typingDuration);
+    authAnimationTimers.push(finishTimer);
+    return typingDuration + 850;
   }
 
   function showAuth(setup) {
@@ -183,10 +203,13 @@
     studioShell.hidden = true;
     loginForm.hidden = setup;
     setupForm.hidden = !setup;
-    animateAuthTitle(setup);
+    const revealAfter = animateAuthTitle(setup);
     authMessage("");
     const firstField = (setup ? setupForm : loginForm).querySelector("input");
-    if (firstField) window.setTimeout(() => firstField.focus({ preventScroll: true }), reducedMotion ? 0 : 220);
+    if (firstField) {
+      const focusTimer = window.setTimeout(() => firstField.focus({ preventScroll: true }), revealAfter + 160);
+      authAnimationTimers.push(focusTimer);
+    }
   }
   function showStudio(user) {
     authView.hidden = true;

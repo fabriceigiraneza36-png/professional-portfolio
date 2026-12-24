@@ -624,6 +624,129 @@
     workCards.forEach((card) => card.classList.add("is-visible"));
   }
 
+  const workScrollOuter = document.getElementById("work-scroll-outer");
+  const workStickyStage = document.getElementById("work-sticky-stage");
+  const workRailWindow = document.getElementById("work-rail-window");
+  const workRailTrack = document.getElementById("work-grid");
+  const workSlidePrev = document.querySelector("[data-work-slide-prev]");
+  const workSlideNext = document.querySelector("[data-work-slide-next]");
+  const workSlideCurrent = document.querySelector("[data-work-slide-current]");
+  const workSlideTotal = document.querySelector("[data-work-slide-total]");
+  const workSlideProgress = document.querySelector("[data-work-slide-progress]");
+  let workRailMetrics = { start: 0, travel: 0, height: 0, count: workCards.length };
+  let workRailFrame = 0;
+  let workRailLayoutFrame = 0;
+
+  function clampRailProgress(value) {
+    return Math.min(1, Math.max(0, Number.isFinite(value) ? value : 0));
+  }
+
+  function measureWorkRail() {
+    if (!workScrollOuter || !workStickyStage || !workRailWindow || !workRailTrack ||
+        !screenshotsView || !screenshotsView.clientHeight || !workCards.length) return false;
+    const viewportHeight = screenshotsView.clientHeight;
+    const mobile = window.matchMedia("(max-width: 760px)").matches;
+    const slideDistance = Math.max(mobile ? 280 : 340, Math.round(viewportHeight * (mobile ? .74 : .8)));
+    const travel = slideDistance * Math.max(0, workCards.length - 1);
+    workStickyStage.style.height = viewportHeight + "px";
+    workStickyStage.style.setProperty("--work-stage-height", viewportHeight + "px");
+    workScrollOuter.style.height = (viewportHeight + travel) + "px";
+    workRailTrack.style.setProperty("--work-slide-count", String(workCards.length));
+    workRailTrack.style.width = (workCards.length * 100) + "%";
+    const viewRect = screenshotsView.getBoundingClientRect();
+    const outerRect = workScrollOuter.getBoundingClientRect();
+    workRailMetrics = {
+      start: outerRect.top - viewRect.top + screenshotsView.scrollTop,
+      travel,
+      height: viewportHeight,
+      count: workCards.length
+    };
+    if (workSlideTotal) workSlideTotal.textContent = String(workCards.length).padStart(2, "0");
+    return true;
+  }
+
+  function renderWorkRail() {
+    workRailFrame = 0;
+    if (!workStickyStage || !screenshotsView || !screenshotsView.classList.contains("is-active")) return;
+    if (!workRailMetrics.height && !measureWorkRail()) return;
+    const travel = workRailMetrics.travel;
+    const localScroll = screenshotsView.scrollTop - workRailMetrics.start;
+    const progress = travel > 0 ? clampRailProgress(localScroll / travel) : 0;
+    const activeIndex = Math.round(progress * Math.max(0, workRailMetrics.count - 1));
+    const horizontalDistance = Math.max(0, workRailWindow.clientWidth) * Math.max(0, workRailMetrics.count - 1);
+    workRailTrack.style.transform = "translate3d(" + (-horizontalDistance * progress).toFixed(2) + "px,0,0)";
+    if (workSlideCurrent) workSlideCurrent.textContent = String(activeIndex + 1).padStart(2, "0");
+    if (workSlideProgress) workSlideProgress.style.width = (progress * 100).toFixed(2) + "%";
+    if (workSlidePrev) workSlidePrev.disabled = activeIndex === 0;
+    if (workSlideNext) workSlideNext.disabled = activeIndex >= workRailMetrics.count - 1;
+    workCards.forEach((card, index) => {
+      const active = index === activeIndex;
+      card.classList.toggle("is-active", active);
+      card.setAttribute("aria-hidden", String(!active));
+      card.querySelectorAll("a[href],button:not([disabled]),input,select,textarea,[tabindex]").forEach((element) => {
+        if (!element.hasAttribute("data-original-tabindex")) {
+          element.dataset.originalTabindex = element.getAttribute("tabindex") ?? "";
+        }
+        element.tabIndex = active ? (element.dataset.originalTabindex === "" ? 0 : Number(element.dataset.originalTabindex)) : -1;
+      });
+    });
+  }
+
+  function scheduleWorkRailFrame() {
+    if (workRailFrame) return;
+    workRailFrame = window.requestAnimationFrame(renderWorkRail);
+  }
+
+  function scheduleWorkRailLayout() {
+    if (workRailLayoutFrame) window.cancelAnimationFrame(workRailLayoutFrame);
+    workRailLayoutFrame = window.requestAnimationFrame(() => {
+      workRailLayoutFrame = 0;
+      if (!measureWorkRail()) return;
+      renderWorkRail();
+    });
+  }
+
+  function goToWorkSlide(index) {
+    if (!workScrollOuter || !screenshotsView || !workCards.length) return;
+    if (!workRailMetrics.height) measureWorkRail();
+    const safeIndex = Math.min(workCards.length - 1, Math.max(0, index));
+    const fraction = workCards.length > 1 ? safeIndex / (workCards.length - 1) : 0;
+    const destination = workRailMetrics.start + workRailMetrics.travel * fraction;
+    screenshotsView.scrollTo({
+      top: Math.max(0, destination),
+      behavior: reduceMotion ? "auto" : "smooth"
+    });
+  }
+
+  if (!reduceMotion && workScrollOuter && workStickyStage && workRailWindow && workRailTrack && screenshotsView) {
+    screenshotsView.addEventListener("scroll", scheduleWorkRailFrame, { passive: true });
+    window.addEventListener("resize", scheduleWorkRailLayout, { passive: true });
+    window.addEventListener("orientationchange", scheduleWorkRailLayout, { passive: true });
+    if (window.visualViewport) window.visualViewport.addEventListener("resize", scheduleWorkRailLayout, { passive: true });
+    if (workSlidePrev) workSlidePrev.addEventListener("click", () => {
+      const active = Number(workSlideCurrent?.textContent || "1") - 1;
+      goToWorkSlide(active - 1);
+    });
+    if (workSlideNext) workSlideNext.addEventListener("click", () => {
+      const active = Number(workSlideCurrent?.textContent || "1") - 1;
+      goToWorkSlide(active + 1);
+    });
+    workStickyStage.addEventListener("keydown", (event) => {
+      if (event.key === "ArrowRight") {
+        event.preventDefault();
+        goToWorkSlide(Number(workSlideCurrent?.textContent || "1"));
+      } else if (event.key === "ArrowLeft") {
+        event.preventDefault();
+        goToWorkSlide(Number(workSlideCurrent?.textContent || "1") - 2);
+      }
+    });
+    const railViewObserver = new MutationObserver(() => {
+      if (screenshotsView.classList.contains("is-active")) scheduleWorkRailLayout();
+    });
+    railViewObserver.observe(screenshotsView, { attributes: true, attributeFilter: ["class"] });
+    window.setTimeout(scheduleWorkRailLayout, 160);
+  }
+
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState !== "visible") {
       visibleWorkCards.forEach(stopPreviewAutoScroll);

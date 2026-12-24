@@ -12,7 +12,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link rel="preconnect" href="https://res.cloudinary.com" />
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Newsreader:ital,opsz,wght@0,6..72,400..700;1,6..72,400..600&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=portfolio-refresh-20261224" />
+  <link rel="stylesheet" href="styles.css?v=portfolio-horizontal-rail-20261224" />
   <link rel="manifest" href="/api/manifest" />
 </head>
 <body>
@@ -155,7 +155,11 @@
             <p class="work-subtitle">Explore the digital experience built for Altuvera Safaris, from the first impression to destination discovery.</p>
             <span class="work-sync-status sr-only" id="preview-sync-status" aria-live="polite">Showing the latest saved previews</span>
           </header>
-          <div class="work-grid"><article class="work-card">
+          <div class="work-scroll-outer" id="work-scroll-outer">
+            <div class="work-sticky-stage" id="work-sticky-stage" tabindex="0" aria-label="Altuvera website screenshot slideshow">
+              <div class="work-rail-window" id="work-rail-window">
+                <div class="work-grid" id="work-grid" role="list" aria-label="Altuvera website screenshots">
+                  <article class="work-card" role="group" aria-label="Screenshot 1 of 4">
   <div class="work-card-heading"><h2>Altuvera Safaris</h2><a class="work-open" href="https://www.altuverasafaris.com/" target="_blank" rel="noopener noreferrer" aria-label="Open Altuvera Safaris on Altuvera Safaris"><svg class="icon"><use href="#icon-arrow-up-right"/></svg></a></div>
   <div class="work-preview device-stage">
     <div class="device-laptop" aria-label="Laptop preview"><div class="laptop-screen-shell"><span class="laptop-camera"></span><div class="device-screen"><img class="site-screenshot desktop-shot" data-workshot-key="altuvera-home" data-workshot-device="desktop" src="https://pub-f48ee2024d3a41c5ba0bc4e7b2fe6c38.r2.dev/portfolio/workshots/v2/altuvera-home.jpg" alt="Altuvera Safaris shown in a desktop browser" loading="lazy" decoding="async" /></div></div><div class="laptop-base"><span></span></div></div>
@@ -182,7 +186,25 @@
     <div class="device-laptop" aria-label="Laptop preview"><div class="laptop-screen-shell"><span class="laptop-camera"></span><div class="device-screen"><img class="site-screenshot desktop-shot" data-workshot-key="altuvera-about" data-workshot-device="desktop" src="https://pub-f48ee2024d3a41c5ba0bc4e7b2fe6c38.r2.dev/portfolio/workshots/v2/altuvera-about.jpg" alt="About Altuvera shown in a desktop browser" loading="lazy" decoding="async" /></div></div><div class="laptop-base"><span></span></div></div>
     <div class="device-phone" aria-label="Phone preview"><div class="phone-bezel"><span class="phone-island"></span><div class="device-screen"><img class="site-screenshot mobile-shot" data-workshot-key="altuvera-about" data-workshot-device="mobile" src="https://pub-f48ee2024d3a41c5ba0bc4e7b2fe6c38.r2.dev/portfolio/workshots/v2/altuvera-about.jpg" alt="About Altuvera shown in a mobile browser" loading="lazy" decoding="async" /></div><span class="phone-home-indicator"></span></div></div>
   </div>
-</article></div>
+</article>
+                </div>
+              </div>
+              <nav class="work-slide-controls" aria-label="Screenshot navigation">
+                <button class="work-slide-button" type="button" data-work-slide-prev aria-label="Previous screenshot" disabled>
+                  <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>
+                </button>
+                <div class="work-slide-progress" aria-live="polite">
+                  <span class="work-slide-current" data-work-slide-current>01</span>
+                  <span class="work-slide-divider">/</span>
+                  <span class="work-slide-total" data-work-slide-total>04</span>
+                  <span class="work-slide-progress-track" aria-hidden="true"><span data-work-slide-progress></span></span>
+                </div>
+                <button class="work-slide-button" type="button" data-work-slide-next aria-label="Next screenshot">
+                  <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg>
+                </button>
+              </nav>
+            </div>
+          </div>
         </div>
         <footer class="portfolio-footer"><span>© <span id="year"></span> Fabrice IGIRANEZA</span><button type="button" data-view-target="contact">Contact <svg class="icon"><use href="#icon-arrow-up-right"/></svg></button></footer>
       </div>
@@ -211,6 +233,6 @@
 
   </main>
 
-  <script src="script.js?v=portfolio-refresh-20261224" defer></script>
+  <script src="script.js?v=portfolio-horizontal-rail-20261224" defer></script>
 </body>
 </html>

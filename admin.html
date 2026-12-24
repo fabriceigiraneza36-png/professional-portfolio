@@ -10,32 +10,41 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Newsreader:ital,opsz,wght@0,6..72,400..700;1,6..72,400..600&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/admin.css?v=portfolio-screenshots-20261224" />
-  <script src="/admin.js?v=portfolio-screenshots-20261224" defer></script>
+  <link rel="stylesheet" href="/admin.css?v=portfolio-auth-rail-20261224" />
+  <script src="/admin.js?v=portfolio-auth-rail-20261224" defer></script>
 </head>
 <body class="admin-page">
   <div class="auth-view" id="auth-view">
-    <section class="auth-card" role="dialog" aria-modal="true" aria-labelledby="auth-title" aria-describedby="auth-status">
-      <h1 id="auth-title" aria-live="polite">Welcome back!</h1>
-      <form id="login-form" class="auth-form" hidden novalidate>
-        <label>Access word
-          <input type="password" name="accessWord" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="go" required maxlength="64" placeholder="Enter your access word" />
-        </label>
-        <button class="primary-button" type="submit"><span>Open studio</span><span class="button-arrow">↗</span></button>
-      </form>
-      <form id="setup-form" class="auth-form" hidden novalidate>
-        <label>One-time setup token
-          <input type="password" name="setupToken" autocomplete="off" autocapitalize="none" spellcheck="false" required placeholder="Enter setup token" />
-        </label>
-        <label>Access word
-          <input type="password" name="accessWord" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" required maxlength="64" placeholder="Choose your access word" />
-        </label>
-        <label>Second access word (optional)
-          <input type="password" name="alternateAccessWord" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="64" placeholder="Add an alternate word" />
-        </label>
-        <button class="primary-button" type="submit"><span>Create owner access</span><span class="button-arrow">↗</span></button>
-      </form>
-      <p class="auth-status" id="auth-status" role="status" aria-live="polite"></p>
+    <section class="auth-stage" aria-label="Portfolio Studio sign in">
+      <div class="auth-login-surface" id="auth-login-surface">
+        <div class="auth-login-mark" aria-hidden="true">FI</div>
+        <h1 class="auth-form-title" id="auth-form-title">Portfolio Studio</h1>
+        <form id="login-form" class="auth-form" hidden novalidate>
+          <label>Access word
+            <input type="password" name="accessWord" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="go" required maxlength="64" placeholder="Enter your access word" />
+          </label>
+          <button class="primary-button" type="submit"><span>Open studio</span><span class="button-arrow">↗</span></button>
+        </form>
+        <form id="setup-form" class="auth-form" hidden novalidate>
+          <label>One-time setup token
+            <input type="password" name="setupToken" autocomplete="off" autocapitalize="none" spellcheck="false" required placeholder="Enter setup token" />
+          </label>
+          <label>Access word
+            <input type="password" name="accessWord" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" required maxlength="64" placeholder="Choose your access word" />
+          </label>
+          <label>Second access word (optional)
+            <input type="password" name="alternateAccessWord" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="64" placeholder="Add an alternate word" />
+          </label>
+          <button class="primary-button" type="submit"><span>Create owner access</span><span class="button-arrow">↗</span></button>
+        </form>
+        <p class="auth-status" id="auth-status" role="status" aria-live="polite"></p>
+      </div>
+      <div class="welcome-intro" id="welcome-intro" aria-hidden="true">
+        <h2 id="auth-title" aria-live="off" aria-label="Welcome back!">
+          <span class="sr-only">Welcome back!</span>
+          <span class="auth-letters" id="auth-letters" aria-hidden="true"></span>
+        </h2>
+      </div>
     </section>
   </div>
 
