@@ -13,6 +13,11 @@
   const backButton = document.getElementById("btn-back");
   const aboutHome = document.getElementById("about-home");
   const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const nativeRailTimeline = !reduceMotion && !!window.CSS &&
+    typeof window.CSS.supports === "function" &&
+    window.CSS.supports("view-timeline-name: --work-gallery") &&
+    window.CSS.supports("animation-timeline: --work-gallery") &&
+    window.CSS.supports("animation-range: 10% 90%");
   let assetsReady = false;
   let contentReady = false;
 
@@ -653,6 +658,10 @@
     workScrollOuter.style.height = (viewportHeight + travel) + "px";
     workRailTrack.style.setProperty("--work-slide-count", String(workCards.length));
     workRailTrack.style.width = (workCards.length * 100) + "%";
+    const timelineSpan = (viewportHeight * 2) + travel;
+    workScrollOuter.style.setProperty("--work-range-start", ((viewportHeight / timelineSpan) * 100).toFixed(4) + "%");
+    workScrollOuter.style.setProperty("--work-range-end", (((viewportHeight + travel) / timelineSpan) * 100).toFixed(4) + "%");
+    workRailTrack.style.setProperty("--work-rail-end-x", "-" + Math.round(workRailWindow.clientWidth * (workCards.length - 1)) + "px");
     const viewRect = screenshotsView.getBoundingClientRect();
     const outerRect = workScrollOuter.getBoundingClientRect();
     workRailMetrics = {
@@ -674,7 +683,7 @@
     const progress = travel > 0 ? clampRailProgress(localScroll / travel) : 0;
     const activeIndex = Math.round(progress * Math.max(0, workRailMetrics.count - 1));
     const horizontalDistance = Math.max(0, workRailWindow.clientWidth) * Math.max(0, workRailMetrics.count - 1);
-    workRailTrack.style.transform = "translate3d(" + (-horizontalDistance * progress).toFixed(2) + "px,0,0)";
+    if (!nativeRailTimeline) workRailTrack.style.transform = "translate3d(" + (-horizontalDistance * progress).toFixed(2) + "px,0,0)";
     if (workSlideCurrent) workSlideCurrent.textContent = String(activeIndex + 1).padStart(2, "0");
     if (workSlideProgress) workSlideProgress.style.width = (progress * 100).toFixed(2) + "%";
     if (workSlidePrev) workSlidePrev.disabled = activeIndex === 0;

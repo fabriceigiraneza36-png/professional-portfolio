@@ -1957,11 +1957,33 @@ body::before {
   .work-scroll-outer { height: auto !important; }
   .work-sticky-stage { position: relative; top: auto; height: auto !important; min-height: 0; display: block; overflow: visible; }
   .work-rail-window { overflow: visible; }
-  .work-grid { display: grid; width: 100% !important; height: auto; gap: 26px; transform: none !important; }
+  .work-grid { display: grid; width: 100% !important; height: auto; gap: 26px; transform: none !important; animation: none !important; }
   .work-card { width: 100%; min-height: 0; height: auto; padding: 0 18px; opacity: 1 !important; transform: none !important; }
   .work-card .device-stage { height: auto; min-height: 0; max-height: none; aspect-ratio: 1.1; }
   .work-card .device-phone { height: min(66svh, 480px); }
   .work-slide-controls { display: none; }
+}
+
+/* Prefer the native scroll-driven timeline where supported; JS above remains the fallback. */
+@supports (view-timeline-name: --work-gallery) and
+          (animation-timeline: --work-gallery) and
+          (animation-range: 10% 90%) {
+  .work-scroll-outer {
+    view-timeline-name: --work-gallery;
+    view-timeline-axis: block;
+  }
+  .work-grid {
+    animation-name: work-rail-scroll;
+    animation-duration: 1ms;
+    animation-timing-function: linear;
+    animation-fill-mode: both;
+    animation-timeline: --work-gallery;
+    animation-range: var(--work-range-start) var(--work-range-end);
+  }
+  @keyframes work-rail-scroll {
+    from { transform: translate3d(0, 0, 0); }
+    to { transform: translate3d(var(--work-rail-end-x), 0, 0); }
+  }
 }
 
 /* Whole-site interaction polish and keyboard/touch accessibility. */
