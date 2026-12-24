@@ -176,9 +176,17 @@
     });
 
     if (reducedMotion) {
-      welcomeIntro.hidden = true;
+      welcomeIntro.classList.add("is-reduced-visible");
       authLoginSurface.classList.add("is-revealed");
-      return 0;
+      const fadeTimer = window.setTimeout(() => {
+        welcomeIntro.classList.add("is-fading");
+      }, 920);
+      const hideTimer = window.setTimeout(() => {
+        welcomeIntro.hidden = true;
+        welcomeIntro.classList.remove("is-reduced-visible", "is-fading");
+      }, 1180);
+      authAnimationTimers.push(fadeTimer, hideTimer);
+      return 1240;
     }
 
     void welcomeIntro.offsetWidth;

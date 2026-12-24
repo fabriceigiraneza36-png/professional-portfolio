@@ -623,5 +623,7 @@ button:focus-visible, input:focus-visible, a:focus-visible { outline: 2px solid 
 @media (prefers-reduced-motion: reduce) {
   .auth-letter { animation: none; opacity: 1; filter: none; transform: none; }
   .welcome-intro.is-zooming { animation: none; }
+  .welcome-intro.is-reduced-visible { opacity: 1; filter: none; transform: none; transition: opacity .26s ease; }
+  .welcome-intro.is-reduced-visible.is-fading { opacity: 0; }
   .auth-login-surface { opacity: 1; filter: none; transform: none; transition: none; }
 }
