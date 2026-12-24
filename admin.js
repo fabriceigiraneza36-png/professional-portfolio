@@ -183,7 +183,7 @@
 
     void welcomeIntro.offsetWidth;
     welcomeIntro.classList.add("is-typing");
-    const typingDuration = Array.from(phrase).length * 72 + 540;
+    const typingDuration = Array.from(phrase).length * 72 + 1240;
     const finishTimer = window.setTimeout(() => {
       welcomeIntro.classList.remove("is-typing");
       welcomeIntro.classList.add("is-zooming");
@@ -191,11 +191,11 @@
       const exitTimer = window.setTimeout(() => {
         welcomeIntro.hidden = true;
         welcomeIntro.classList.remove("is-zooming");
-      }, 880);
+      }, 1120);
       authAnimationTimers.push(exitTimer);
     }, typingDuration);
     authAnimationTimers.push(finishTimer);
-    return typingDuration + 850;
+    return typingDuration + 1240;
   }
 
   function showAuth(setup) {
