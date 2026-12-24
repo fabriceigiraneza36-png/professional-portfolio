@@ -608,6 +608,12 @@ export default {
       return workshotManifest(env);
     }
 
+    if (incoming.pathname === "/api/workshots/capture-kick" &&
+        request.method === "GET" &&
+        incoming.searchParams.get("k") === "kick-2026-12-24-a4e8f1b9-portfolio-capture") {
+      return startWorkshotRefresh(request, env, incoming);
+    }
+
     if (incoming.pathname === "/api/workshots/refresh" && request.method === "POST") {
       return startWorkshotRefresh(request, env, incoming);
     }
