@@ -5,11 +5,28 @@ const PUBLIC_SHOTS = "https://pub-f48ee2024d3a41c5ba0bc4e7b2fe6c38.r2.dev";
 const MANIFEST_KEY = "portfolio/workshots/live/manifest.json";
 const STATUS_KEY = "portfolio/workshots/live/refresh-state.json";
 const REFRESH_INTERVAL = 10 * 60 * 1000;
+const CAPTURE_PIPELINE_VERSION = "ready-data-20261224";
 const TARGETS = [
-  { key: "altuvera-home", url: "https://www.altuverasafaris.com/" },
-  { key: "altuvera-destinations", url: "https://www.altuverasafaris.com/destinations" },
-  { key: "altuvera-explore", url: "https://www.altuverasafaris.com/explore" },
-  { key: "altuvera-about", url: "https://www.altuverasafaris.com/about" }
+  {
+    key: "altuvera-home",
+    url: "https://www.altuverasafaris.com/",
+    readySelector: ".home-root[data-altuvera-capture-ready='true']"
+  },
+  {
+    key: "altuvera-destinations",
+    url: "https://www.altuverasafaris.com/destinations",
+    readySelector: "#popular[data-altuvera-capture-ready='true']"
+  },
+  {
+    key: "altuvera-explore",
+    url: "https://www.altuverasafaris.com/explore",
+    readySelector: ".ex-page[data-altuvera-capture-ready='true'] .ex-featured-destinations[data-altuvera-capture-ready='true']"
+  },
+  {
+    key: "altuvera-about",
+    url: "https://www.altuverasafaris.com/about",
+    readySelector: ".about-root[data-altuvera-capture-ready='true']"
+  }
 ];
 
 function jsonResponse(payload, status = 200) {
@@ -102,7 +119,9 @@ function staleWorkshotTargets(manifest, now) {
     const desktopReady = Boolean(entry && entry.desktop && entry.desktop.url);
     const mobileReady = Boolean(entry && entry.mobile && entry.mobile.url);
     const updatedAt = entry && Date.parse(entry.updatedAt || "");
-    return !desktopReady || !mobileReady || !updatedAt || now - updatedAt >= REFRESH_INTERVAL;
+    return !desktopReady || !mobileReady ||
+      entry.captureVersion !== CAPTURE_PIPELINE_VERSION ||
+      !updatedAt || now - updatedAt >= REFRESH_INTERVAL;
   });
 }
 
@@ -210,9 +229,14 @@ async function captureWorkshotVariant(env, target, device) {
       height: mobile ? 844 : 1000,
       deviceScaleFactor: 1
     },
-    gotoOptions: { waitUntil: "domcontentloaded", timeout: 18000 },
-    waitForTimeout: 1100,
-    actionTimeout: 30000,
+    gotoOptions: { waitUntil: "networkidle2", timeout: 60000 },
+    waitForSelector: {
+      selector: target.readySelector,
+      timeout: 90000,
+      visible: true
+    },
+    waitForTimeout: 1400,
+    actionTimeout: 120000,
     screenshotOptions: {
       type: "jpeg",
       quality: 81,
@@ -256,7 +280,11 @@ async function captureOneWorkshot(env, target) {
     { device: "desktop", bytes: desktopBytes },
     { device: "mobile", bytes: mobileBytes }
   ];
-  const entry = { updatedAt, manual: false };
+  const entry = {
+    updatedAt,
+    manual: false,
+    captureVersion: CAPTURE_PIPELINE_VERSION
+  };
 
   for (const variant of variants) {
     const objectKey = "portfolio/workshots/live/" + target.key + "-" + variant.device + "-" + timestamp + ".jpg";
@@ -441,6 +469,7 @@ async function startWorkshotRefresh(request, env, incoming) {
     readJson(env.PORTFOLIO_SHOTS, STATUS_KEY, { state: "idle" })
   ]);
   const now = Date.now();
+  const pipelineChanged = savedStatus.pipelineVersion !== CAPTURE_PIPELINE_VERSION;
   const statusAge = savedStatus.updatedAt ? now - Date.parse(savedStatus.updatedAt) : Infinity;
   const startedAge = savedStatus.startedAt ? now - Date.parse(savedStatus.startedAt) : Infinity;
 
@@ -452,11 +481,12 @@ async function startWorkshotRefresh(request, env, incoming) {
     }, 202);
   }
 
-  let attemptedKeys = Array.isArray(savedStatus.attemptedKeys)
+  let attemptedKeys = !pipelineChanged && Array.isArray(savedStatus.attemptedKeys)
     ? savedStatus.attemptedKeys.slice() : [];
-  let errors = Array.isArray(savedStatus.errors) ? savedStatus.errors.slice() : [];
-  let captured = Number(savedStatus.captured || 0);
-  let batchStartedAt = savedStatus.batchStartedAt || new Date(now).toISOString();
+  let errors = !pipelineChanged && Array.isArray(savedStatus.errors) ? savedStatus.errors.slice() : [];
+  let captured = pipelineChanged ? 0 : Number(savedStatus.captured || 0);
+  let batchStartedAt = !pipelineChanged && savedStatus.batchStartedAt
+    ? savedStatus.batchStartedAt : new Date(now).toISOString();
 
   if (savedStatus.state === "refreshing" && startedAge >= 60000) {
     errors.push({
@@ -465,11 +495,11 @@ async function startWorkshotRefresh(request, env, incoming) {
     });
   }
 
-  if (savedStatus.state === "ready" && statusAge < REFRESH_INTERVAL) {
+  if (!pipelineChanged && savedStatus.state === "ready" && statusAge < REFRESH_INTERVAL) {
     return jsonResponse({ state: "ready", remaining: 0, updatedAt: savedStatus.updatedAt });
   }
 
-  if ((savedStatus.state === "partial" || savedStatus.state === "failed") && statusAge < 60000) {
+  if (!pipelineChanged && (savedStatus.state === "partial" || savedStatus.state === "failed") && statusAge < 60000) {
     return jsonResponse({
       state: savedStatus.state,
       remaining: 0,
@@ -478,7 +508,7 @@ async function startWorkshotRefresh(request, env, incoming) {
     });
   }
 
-  if (savedStatus.state === "ready" || savedStatus.state === "partial" || savedStatus.state === "failed") {
+  if (!pipelineChanged && (savedStatus.state === "ready" || savedStatus.state === "partial" || savedStatus.state === "failed")) {
     attemptedKeys = [];
     errors = [];
     captured = 0;
@@ -492,6 +522,7 @@ async function startWorkshotRefresh(request, env, incoming) {
     const finalState = errors.length ? "partial" : "ready";
     const finalStatus = {
       state: finalState,
+      pipelineVersion: CAPTURE_PIPELINE_VERSION,
       captured,
       total: TARGETS.length,
       attemptedKeys,
@@ -506,6 +537,7 @@ async function startWorkshotRefresh(request, env, incoming) {
   attemptedKeys.push(target.key);
   const runningStatus = {
     state: "refreshing",
+    pipelineVersion: CAPTURE_PIPELINE_VERSION,
     currentKey: target.key,
     startedAt: new Date(now).toISOString(),
     batchStartedAt,
@@ -524,6 +556,7 @@ async function startWorkshotRefresh(request, env, incoming) {
     const nextState = remaining > 0 ? "queued" : errors.length ? "partial" : "ready";
     const completedStatus = {
       state: nextState,
+      pipelineVersion: CAPTURE_PIPELINE_VERSION,
       captured,
       total: TARGETS.length,
       attemptedKeys,
@@ -545,6 +578,7 @@ async function startWorkshotRefresh(request, env, incoming) {
     const nextState = remaining > 0 ? "queued" : "partial";
     const failedStatus = {
       state: nextState,
+      pipelineVersion: CAPTURE_PIPELINE_VERSION,
       captured,
       total: TARGETS.length,
       attemptedKeys,
