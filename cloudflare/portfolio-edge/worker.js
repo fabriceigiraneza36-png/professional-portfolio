@@ -203,7 +203,7 @@ function rewriteWorkshotFallbacks(html, screenshots) {
 
 async function captureWorkshotVariant(env, target, device) {
   const mobile = device === "mobile";
-  const image = await env.BROWSER.quickAction("screenshot", {
+  const options = {
     url: target.url,
     viewport: {
       width: mobile ? 390 : 1440,
@@ -211,7 +211,7 @@ async function captureWorkshotVariant(env, target, device) {
       deviceScaleFactor: 1
     },
     gotoOptions: { waitUntil: "domcontentloaded", timeout: 18000 },
-    waitForTimeout: 1000,
+    waitForTimeout: 1100,
     actionTimeout: 30000,
     screenshotOptions: {
       type: "jpeg",
@@ -219,11 +219,22 @@ async function captureWorkshotVariant(env, target, device) {
       fullPage: true,
       encoding: "binary"
     }
-  });
+  };
+
+  let image = null;
+  let lastStatus = "unknown";
+  for (let attempt = 0; attempt < 4; attempt += 1) {
+    image = await env.BROWSER.quickAction("screenshot", options);
+    if (image && image.ok) break;
+    lastStatus = image && image.status ? image.status : "unknown";
+    if (String(lastStatus) !== "429" || attempt === 3) {
+      throw new Error(device + " browser capture failed for " + target.key + " (" + lastStatus + ").");
+    }
+    await new Promise((resolve) => setTimeout(resolve, 1800 * (attempt + 1)));
+  }
 
   if (!image || !image.ok) {
-    const status = image && image.status ? image.status : "unknown";
-    throw new Error(device + " browser capture failed for " + target.key + " (" + status + ").");
+    throw new Error(device + " browser capture failed for " + target.key + " (" + lastStatus + ").");
   }
   const bytes = await image.arrayBuffer();
   if (bytes.byteLength < 5000) {
@@ -233,10 +244,9 @@ async function captureWorkshotVariant(env, target, device) {
 }
 
 async function captureOneWorkshot(env, target) {
-  const [desktopBytes, mobileBytes] = await Promise.all([
-    captureWorkshotVariant(env, target, "desktop"),
-    captureWorkshotVariant(env, target, "mobile")
-  ]);
+  const desktopBytes = await captureWorkshotVariant(env, target, "desktop");
+  await new Promise((resolve) => setTimeout(resolve, 1800));
+  const mobileBytes = await captureWorkshotVariant(env, target, "mobile");
 
   const current = await readJson(env.PORTFOLIO_SHOTS, MANIFEST_KEY, { screenshots: {} });
   const screenshots = Object.assign({}, current.screenshots || {});

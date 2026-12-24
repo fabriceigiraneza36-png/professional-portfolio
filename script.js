@@ -522,6 +522,7 @@
         }
 
         if (state === "ready" || state === "partial" || state === "failed") break;
+        if (state === "queued" && job < 4) await delay(3500);
       }
 
       if (previewSyncStatus) {
