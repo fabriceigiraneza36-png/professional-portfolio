@@ -139,7 +139,7 @@
     return String(value || "")
       .normalize("NFKC")
       .toLocaleLowerCase("en-US")
-      .replace(/[\\s\\p{Cf}]+/gu, "");
+      .replace(/[\s\p{Cf}]+/gu, "");
   }
 
   let authTitleTimer = null;
@@ -205,7 +205,15 @@
   loginForm.addEventListener("submit", async (event) => {
     event.preventDefault();
     const button = loginForm.querySelector("button[type=submit]");
-    const form = new FormData(loginForm);
+    const accessInput = loginForm.querySelector('input[name="accessWord"]');
+    const accessWord = accessInput ? accessInput.value : "";
+
+    if (!normalizeAccessWord(accessWord)) {
+      authMessage("Enter your access word.");
+      if (accessInput) accessInput.focus();
+      return;
+    }
+
     button.disabled = true;
     button.querySelector("span").textContent = "Checking…";
     authMessage("");
@@ -213,7 +221,7 @@
       const result = await request("/api/auth", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "login", accessWord: form.get("accessWord") })
+        body: JSON.stringify({ action: "login", accessWord })
       });
       loginForm.reset();
       showStudio(result.user);
@@ -228,25 +236,28 @@
   setupForm.addEventListener("submit", async (event) => {
     event.preventDefault();
     const button = setupForm.querySelector("button[type=submit]");
-    const form = new FormData(setupForm);
-    const setupToken = String(form.get("setupToken") || "").trim();
-    const accessWord = String(form.get("accessWord") || "");
-    const alternateAccessWord = String(form.get("alternateAccessWord") || "");
+    const setupTokenInput = setupForm.querySelector('input[name="setupToken"]');
+    const accessInput = setupForm.querySelector('input[name="accessWord"]');
+    const alternateInput = setupForm.querySelector('input[name="alternateAccessWord"]');
+
+    const setupToken = setupTokenInput ? setupTokenInput.value.trim() : "";
+    const accessWord = accessInput ? accessInput.value : "";
+    const alternateAccessWord = alternateInput ? alternateInput.value : "";
 
     if (!setupToken) {
       authMessage("Enter your one-time setup token.");
-      setupForm.elements.setupToken.focus();
+      if (setupTokenInput) setupTokenInput.focus();
       return;
     }
     if (!normalizeAccessWord(accessWord)) {
-      authMessage("Choose an access word to continue.");
-      setupForm.elements.accessWord.focus();
+      authMessage("Enter access word.");
+      if (accessInput) accessInput.focus();
       return;
     }
     if (normalizeAccessWord(alternateAccessWord) &&
         normalizeAccessWord(alternateAccessWord) === normalizeAccessWord(accessWord)) {
       authMessage("Choose a different second access word.");
-      setupForm.elements.alternateAccessWord.focus();
+      if (alternateInput) alternateInput.focus();
       return;
     }
 
