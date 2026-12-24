@@ -6,10 +6,26 @@ const {
   sameOrigin, hashPassword, verifyPassword
 } = require("../lib/cms.js");
 
-function loginFingerprint(req, email) {
+function loginFingerprint(req) {
   const forwarded = String(req.headers["x-forwarded-for"] || "");
-  const ip = (forwarded.split(",")[0] || (req.socket && req.socket.remoteAddress) || "unknown").trim().slice(0, 100);
-  return crypto.createHash("sha256").update(email + "|" + ip).digest("hex");
+  const ip = (forwarded.split(",")[0] || (req.socket && req.socket.remoteAddress) || "unknown")
+    .trim().slice(0, 100);
+  return crypto.createHash("sha256").update(ip).digest("hex");
+}
+
+function normalizeAccessWord(value) {
+  return String(value || "")
+    .normalize("NFKC")
+    .toLocaleLowerCase("en-US")
+    .replace(/[\s\p{Cf}]+/gu, "");
+}
+
+function validateAccessWord(value, fieldName, optional) {
+  const normalized = normalizeAccessWord(value);
+  if (!normalized && optional) return "";
+  if (!normalized) throw new Error("Enter " + fieldName.toLowerCase() + ".");
+  if (normalized.length > 64) throw new Error(fieldName + " must be 64 characters or fewer.");
+  return normalized;
 }
 
 async function isRateLimited(sql, fingerprint) {
@@ -41,12 +57,12 @@ module.exports = async function handler(req, res) {
     const sql = getSql();
 
     if (req.method === "GET") {
-      const rows = await sql.query("SELECT email FROM portfolio_cms_admins ORDER BY id ASC LIMIT 1");
+      const rows = await sql.query("SELECT id FROM portfolio_cms_admins ORDER BY id ASC LIMIT 1");
       const session = getSession(req);
       return send(res, 200, {
         setupRequired: rows.length === 0,
         authenticated: Boolean(session),
-        user: session ? { email: session.email } : null
+        user: session ? { label: "Portfolio owner" } : null
       });
     }
 
@@ -67,49 +83,59 @@ module.exports = async function handler(req, res) {
       const current = await sql.query("SELECT id FROM portfolio_cms_admins LIMIT 1");
       if (current.length) return send(res, 409, { error: "The initial administrator has already been created." });
 
-      const email = String(body.email || "").trim().toLowerCase();
-      const password = String(body.password || "");
-      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-        return send(res, 400, { error: "Enter a valid email address." });
+      let accessWord;
+      let alternateAccessWord;
+      try {
+        accessWord = validateAccessWord(body.accessWord, "Access word", false);
+        alternateAccessWord = validateAccessWord(body.alternateAccessWord, "Second access word", true);
+      } catch (error) {
+        return send(res, 400, { error: error.message });
       }
-      if (password.length < 3 || password.length > 200) {
-        return send(res, 400, { error: "Password must contain at least 3 characters." });
+
+      if (alternateAccessWord && safeEqual(accessWord, alternateAccessWord)) {
+        return send(res, 400, { error: "Choose two different access words." });
       }
 
       const created = await sql.query(
-        "INSERT INTO portfolio_cms_admins (email, password_hash) VALUES ($1, $2) ON CONFLICT DO NOTHING RETURNING email",
-        [email, hashPassword(password)]
+        "INSERT INTO portfolio_cms_admins (email, secret_word_hash_1, secret_word_hash_2) " +
+        "VALUES (NULL, $1, $2) ON CONFLICT DO NOTHING RETURNING id",
+        [hashPassword(accessWord), alternateAccessWord ? hashPassword(alternateAccessWord) : null]
       );
       if (!created.length) return send(res, 409, { error: "An administrator has already been created." });
 
-      setSessionCookie(res, email);
-      return send(res, 201, { authenticated: true, user: { email } });
+      setSessionCookie(res);
+      return send(res, 201, { authenticated: true, user: { label: "Portfolio owner" } });
     }
 
     if (body.action === "login") {
-      const email = String(body.email || "").trim().toLowerCase();
-      const password = String(body.password || "");
-      if (!email || password.length > 200) return send(res, 400, { error: "Enter your administrator credentials." });
+      let accessWord;
+      try {
+        accessWord = validateAccessWord(body.accessWord, "Access word", false);
+      } catch (error) {
+        return send(res, 400, { error: error.message });
+      }
 
-      const fingerprint = loginFingerprint(req, email);
+      const fingerprint = loginFingerprint(req);
       if (await isRateLimited(sql, fingerprint)) {
         return send(res, 429, { error: "Too many attempts. Please try again in 15 minutes." });
       }
 
       const rows = await sql.query(
-        "SELECT email, password_hash FROM portfolio_cms_admins ORDER BY id ASC LIMIT 1"
+        "SELECT id, secret_word_hash_1, secret_word_hash_2 FROM portfolio_cms_admins ORDER BY id ASC LIMIT 1"
       );
       if (!rows.length) return send(res, 409, { setupRequired: true, error: "Create the first administrator first." });
 
-      if (rows[0].email !== email || !verifyPassword(password, rows[0].password_hash)) {
+      const firstMatch = verifyPassword(accessWord, rows[0].secret_word_hash_1);
+      const secondMatch = verifyPassword(accessWord, rows[0].secret_word_hash_2);
+      if (!(firstMatch || secondMatch)) {
         await recordFailedLogin(sql, fingerprint);
-        return send(res, 401, { error: "The email or password is incorrect." });
+        return send(res, 401, { error: "That access word was not recognised." });
       }
 
       await sql.query("DELETE FROM portfolio_cms_login_limits WHERE fingerprint = $1", [fingerprint]);
-      await sql.query("UPDATE portfolio_cms_admins SET last_login_at = NOW() WHERE email = $1", [email]);
-      setSessionCookie(res, email);
-      return send(res, 200, { authenticated: true, user: { email } });
+      await sql.query("UPDATE portfolio_cms_admins SET last_login_at = NOW() WHERE id = $1", [rows[0].id]);
+      setSessionCookie(res);
+      return send(res, 200, { authenticated: true, user: { label: "Portfolio owner" } });
     }
 
     if (body.action === "logout") {

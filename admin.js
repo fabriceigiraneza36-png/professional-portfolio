@@ -141,16 +141,16 @@
     studioShell.hidden = true;
     loginForm.hidden = setup;
     setupForm.hidden = !setup;
-    authTitle.textContent = setup ? "Set up your studio." : "Welcome back.";
+    authTitle.textContent = setup ? "Choose your access word." : "Welcome back.";
     authCopy.textContent = setup
-      ? "Create the private owner account that controls the images on your portfolio."
-      : "Sign in to manage the images that appear across your portfolio.";
+      ? "Set one access word and add a second if you want an alternate."
+      : "Enter your access word to continue.";
     authMessage("");
   }
   function showStudio(user) {
     authView.hidden = true;
     studioShell.hidden = false;
-    adminEmail.textContent = user && user.email ? user.email : "Administrator";
+    adminEmail.textContent = user && user.label ? user.label : "Portfolio owner";
     document.getElementById("studio-year").textContent = String(new Date().getFullYear());
     loadAssets();
     loadContent();
@@ -171,20 +171,21 @@
     const button = loginForm.querySelector("button[type=submit]");
     const form = new FormData(loginForm);
     button.disabled = true;
-    button.querySelector("span").textContent = "Signing in…";
+    button.querySelector("span").textContent = "Checking…";
     authMessage("");
     try {
       const result = await request("/api/auth", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "login", email: form.get("email"), password: form.get("password") })
+        body: JSON.stringify({ action: "login", accessWord: form.get("accessWord") })
       });
+      loginForm.reset();
       showStudio(result.user);
     } catch (error) {
       authMessage(error.message);
     } finally {
       button.disabled = false;
-      button.querySelector("span").textContent = "Sign in to studio";
+      button.querySelector("span").textContent = "Open studio";
     }
   });
 
@@ -192,13 +193,8 @@
     event.preventDefault();
     const button = setupForm.querySelector("button[type=submit]");
     const form = new FormData(setupForm);
-    const password = String(form.get("password") || "");
-    if (password !== String(form.get("confirmPassword") || "")) {
-      authMessage("The passwords do not match.");
-      return;
-    }
     button.disabled = true;
-    button.querySelector("span").textContent = "Creating account…";
+    button.querySelector("span").textContent = "Creating access…";
     authMessage("");
     try {
       const result = await request("/api/auth", {
@@ -207,16 +203,17 @@
         body: JSON.stringify({
           action: "setup",
           setupToken: form.get("setupToken"),
-          email: form.get("email"),
-          password
+          accessWord: form.get("accessWord"),
+          alternateAccessWord: form.get("alternateAccessWord")
         })
       });
+      setupForm.reset();
       showStudio(result.user);
     } catch (error) {
       authMessage(error.message);
     } finally {
       button.disabled = false;
-      button.querySelector("span").textContent = "Create administrator account";
+      button.querySelector("span").textContent = "Create owner access";
     }
   });
 

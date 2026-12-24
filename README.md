@@ -29,10 +29,10 @@ Content changes are saved to PostgreSQL and loaded by the portfolio without a de
 ## Administrator setup
 
 1. Open `/admin`.
-2. On first access, enter the one-time setup token, administrator email and a password of at least three characters.
-3. Sign in with the administrator email and password on later visits.
+2. On first access, enter the one-time setup token and choose one access word. A second, different access word is optional.
+3. On later visits, enter either configured access word in the single login field.
 
-The database enforces a single initial administrator. Failed sign-in attempts are rate-limited. Sessions are signed, HTTP-only, Secure and expire after 12 hours.
+Access words are stored as salted scrypt hashes. Login ignores letter case and whitespace, and failed attempts are rate-limited. Sessions are signed, HTTP-only, Secure and expire after 12 hours.
 
 ## Environment variables
 

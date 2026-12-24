@@ -47,9 +47,7 @@ button:focus-visible, input:focus-visible, a:focus-visible { outline: 2px solid 
 .button-arrow { font-size: 17px; }
 .auth-status { min-height: 18px; margin: 13px 0 0; color: var(--red); font-size: 11px; line-height: 1.55; }
 .auth-status.success { color: var(--green); }
-.auth-foot { display: flex; margin-top: 19px; padding-top: 17px; align-items: center; gap: 8px; border-top: 1px solid var(--line); color: var(--faint); font-size: 9px; letter-spacing: .03em; }
 .secure-dot,.db-indicator > span { width: 7px; height: 7px; flex: 0 0 auto; border-radius: 50%; background: var(--green); box-shadow: 0 0 0 4px rgba(201,230,162,.08); }
-.auth-bottom { margin: 23px 0 0; color: var(--faint); font-size: 10px; letter-spacing: .08em; text-align: center; }
 
 .studio-shell { display: grid; min-height: 100vh; grid-template-columns: 254px minmax(0,1fr); }
 .studio-sidebar { position: sticky; top: 0; display: flex; height: 100vh; min-height: 650px; padding: 29px 20px 22px; flex-direction: column; border-right: 1px solid var(--line); background: rgba(8,13,10,.82); backdrop-filter: blur(18px); }
@@ -175,7 +173,6 @@ button:focus-visible, input:focus-visible, a:focus-visible { outline: 2px solid 
 }
 
 /* CMS content editor */
-.password-guidance { margin: -4px 0 3px; color: var(--faint); font-size: 10px; line-height: 1.6; }
 .studio-tabs {
   display: flex; width: fit-content; max-width: 100%; margin: 24px 0 0;
   padding: 4px; gap: 4px; border: 1px solid var(--line); border-radius: 999px;
@@ -323,3 +320,10 @@ button:focus-visible, input:focus-visible, a:focus-visible { outline: 2px solid 
   --green: #426c45;
   --green-bright: #d9e8bd;
 }
+
+/* Minimal access-word authentication */
+.auth-card .auth-copy { margin-bottom: 23px; }
+.auth-form { gap: 15px; }
+.auth-form input { letter-spacing: .015em; }
+.auth-form input::placeholder { opacity: .72; }
+.auth-status:empty { display: none; }

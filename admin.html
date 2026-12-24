@@ -20,26 +20,28 @@
       <span><strong>Fabrice IGIRANEZA</strong><small>PORTFOLIO STUDIO</small></span>
     </a>
     <section class="auth-card">
-      <div class="auth-kicker"><span></span> PRIVATE MANAGEMENT</div>
       <h1 id="auth-title">Welcome back.</h1>
       <p class="auth-copy" id="auth-copy">Sign in to manage the images that appear across your portfolio.</p>
       <form id="login-form" class="auth-form" hidden>
-        <label>Email address<input type="email" name="email" autocomplete="username" required placeholder="you@example.com" /></label>
-        <label>Password<input type="password" name="password" autocomplete="current-password" required placeholder="Your password" /></label>
-        <button class="primary-button" type="submit"><span>Sign in to studio</span><span class="button-arrow">↗</span></button>
+        <label>Access word
+          <input type="password" name="accessWord" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="go" required maxlength="64" placeholder="Enter your access word" />
+        </label>
+        <button class="primary-button" type="submit"><span>Open studio</span><span class="button-arrow">↗</span></button>
       </form>
       <form id="setup-form" class="auth-form" hidden>
-        <label>One-time setup token<input type="password" name="setupToken" autocomplete="off" required placeholder="Enter your private setup token" /></label>
-        <label>Administrator email<input type="email" name="email" autocomplete="email" required placeholder="you@example.com" /></label>
-        <label>Create password<input type="password" name="password" autocomplete="new-password" minlength="3" required placeholder="At least 3 characters" /></label>
-        <label>Confirm password<input type="password" name="confirmPassword" autocomplete="new-password" minlength="12" required placeholder="Repeat your password" /></label>
-        <p class="password-guidance">Minimum 3 characters, as requested. A longer, unique password is considerably safer.</p>
-        <button class="primary-button" type="submit"><span>Create administrator account</span><span class="button-arrow">↗</span></button>
+        <label>One-time setup token
+          <input type="password" name="setupToken" autocomplete="off" autocapitalize="none" spellcheck="false" required placeholder="Enter setup token" />
+        </label>
+        <label>Access word
+          <input type="password" name="accessWord" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" required maxlength="64" placeholder="Choose your access word" />
+        </label>
+        <label>Second access word (optional)
+          <input type="password" name="alternateAccessWord" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="64" placeholder="Add an alternate word" />
+        </label>
+        <button class="primary-button" type="submit"><span>Create owner access</span><span class="button-arrow">↗</span></button>
       </form>
       <p class="auth-status" id="auth-status" role="status" aria-live="polite"></p>
-      <div class="auth-foot"><span class="secure-dot"></span> Private access · Encrypted session · Database-backed</div>
     </section>
-    <p class="auth-bottom">Your portfolio. Your visual identity. Your control.</p>
   </div>
 
   <div class="studio-shell" id="studio-shell" hidden>
