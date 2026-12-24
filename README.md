@@ -45,18 +45,13 @@ These belong to the portfolio project and do not connect to Altuvera's productio
 
 ## Mobile interaction
 
-The public interface uses natural vertical scrolling, touch-responsive portrait depth and reduced-motion support. The FI brand mark opens the private studio on a double tap. Visitor location is looked up from Cloudflare request geolocation metadata and the clock uses that visitor's timezone; IP-based city estimates can be affected by VPNs and network routing.
-
-## Live Altuvera captures
-
-The four Altuvera page previews load from saved R2 captures first. On page visits, the Cloudflare edge Worker starts a shared Browser Run refresh when the ten-minute refresh window has elapsed, stores new JPEG captures in the existing `altuvera-public-media` R2 bucket, and the page fades them in without replacing the visible fallback. Refreshes are globally rate-limited to avoid launching a browser capture batch for every visitor.
+The public interface supports finger-driven horizontal section swipes with distance and velocity thresholds, touch-responsive portrait depth, and native vertical scrolling. Motion respects the device's reduced-motion preference.
 
 ## Technology
 
 - Static HTML, CSS and browser JavaScript
 - Vercel serverless API routes
 - Dedicated Neon PostgreSQL database
-- Cloudflare Worker edge routing, Browser Run and R2 screenshots
 - `@neondatabase/serverless`
 
 Pushes to `main` trigger production deployments through the connected Vercel project.
@@ -70,8 +65,8 @@ Pushes to `main` trigger production deployments through the connected Vercel pro
 
 ## Quick access to the private studio
 
-- Desktop: press the **period key (.) twice** within a short interval on the public portfolio page. It is ignored while typing in form fields.
-- Mobile: tap the **FI** monogram in the top-left corner **twice** in quick succession.
+- Desktop: press the **period key (.)** on the public portfolio page. It does not use a modifier combination and is ignored while typing in form fields.
+- Mobile: tap the **FI** monogram in the top-left corner **three times** in quick succession.
 - Direct route: https://portfolio.altuverasafaris.com/admin
 
 The public portfolio remains open to visitors. These shortcuts only open the separate private studio.

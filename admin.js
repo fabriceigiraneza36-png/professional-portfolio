@@ -22,7 +22,7 @@
   const contentGroups = [
     {
       title: "Identity & homepage",
-      description: "The name, first impression, headline and calls to action on your home screen.",
+      description: "The name, first impression, headline, location and calls to action on your home screen.",
       fields: [
         { key: "personName", label: "Full name", type: "text" },
         { key: "brandSubtitle", label: "Header subtitle", type: "text" },
@@ -32,8 +32,12 @@
         { key: "heroDescription", label: "Tourism introduction", type: "textarea", rows: 4 },
         { key: "primaryCtaLabel", label: "Primary button label", type: "text" },
         { key: "secondaryCtaLabel", label: "Story button label", type: "text" },
+        { key: "locationLabel", label: "Location caption", type: "text" },
+        { key: "location", label: "Location", type: "text" },
         { key: "portraitRole", label: "Portrait role label", type: "text" },
         { key: "portraitBrand", label: "Portrait brand label", type: "text" },
+        { key: "heroFooter", label: "Homepage footer phrase", type: "text" },
+        { key: "heroFooterRegion", label: "Homepage footer location", type: "text" }
       ]
     },
     {
@@ -78,6 +82,10 @@
     heroDescription: "I lead Altuvera Safaris, a Rwanda-based tour company creating gorilla trekking, wildlife safaris and cultural journeys across East Africa. My work centres on thoughtful planning, trusted local expertise and travel that respects the places and people at its heart.",
     primaryCtaLabel: "Explore Altuvera Safaris",
     secondaryCtaLabel: "Meet Fabrice",
+    heroFooter: "Thoughtfully planned. Locally grounded.",
+    heroFooterRegion: "KIGALI · EAST AFRICA",
+    locationLabel: "BASED IN",
+    location: "Kigali, Rwanda",
     portraitRole: "FOUNDER & MANAGING DIRECTOR",
     portraitBrand: "ALTUVERA SAFARIS",
     aboutEyebrow: "ABOUT FABRICE",

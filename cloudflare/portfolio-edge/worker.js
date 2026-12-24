@@ -71,44 +71,58 @@ async function captureWorkshots(env) {
   const captured = [];
   const failures = [];
 
-  const results = await Promise.allSettled(TARGETS.map(async (target) => {
-    const image = await env.BROWSER.quickAction("screenshot", {
-      url: target.url,
-      viewport: { width: 1440, height: 1000, deviceScaleFactor: 1 },
-      gotoOptions: { waitUntil: "load", timeout: 45000 },
-      waitForTimeout: 1600,
-      screenshotOptions: {
-        type: "jpeg",
-        quality: 84,
-        fullPage: false,
-        encoding: "binary"
+  const results = [];
+  for (let index = 0; index < TARGETS.length; index += 1) {
+    const target = TARGETS[index];
+    try {
+      let image = null;
+      for (let attempt = 0; attempt < 3; attempt += 1) {
+        image = await env.BROWSER.quickAction("screenshot", {
+          url: target.url,
+          viewport: { width: 1440, height: 1000, deviceScaleFactor: 1 },
+          gotoOptions: { waitUntil: "load", timeout: 45000 },
+          waitForTimeout: 1300,
+          screenshotOptions: {
+            type: "jpeg",
+            quality: 84,
+            fullPage: false,
+            encoding: "binary"
+          }
+        });
+        if (image && image.status !== 429) break;
+        if (attempt < 2) await new Promise((resolve) => setTimeout(resolve, 1800 * (attempt + 1)));
       }
-    });
 
-    if (!image || !image.ok) {
-      const status = image && image.status ? image.status : "unknown";
-      throw new Error("Browser capture failed for " + target.key + " (" + status + ").");
+      if (!image || !image.ok) {
+        const status = image && image.status ? image.status : "unknown";
+        throw new Error("Browser capture failed for " + target.key + " (" + status + ").");
+      }
+      const bytes = await image.arrayBuffer();
+      if (bytes.byteLength < 5000) throw new Error("Capture was unexpectedly small for " + target.key + ".");
+
+      const timestamp = Date.now();
+      const objectKey = "portfolio/workshots/live/" + target.key + "-" + timestamp + ".jpg";
+      const contentType = image.headers.get("content-type") || "image/jpeg";
+      await env.PORTFOLIO_SHOTS.put(objectKey, bytes, {
+        httpMetadata: {
+          contentType: contentType.includes("image/") ? contentType : "image/jpeg",
+          cacheControl: "public, max-age=31536000, immutable"
+        }
+      });
+      results.push({
+        status: "fulfilled",
+        value: {
+          key: target.key,
+          objectKey,
+          previousObjectKey: screenshots[target.key] && screenshots[target.key].objectKey || null,
+          url: PUBLIC_SHOTS + "/" + objectKey + "?v=" + timestamp,
+          updatedAt: new Date(timestamp).toISOString()
+        }
+      });
+    } catch (error) {
+      results.push({ status: "rejected", reason: error });
     }
-    const bytes = await image.arrayBuffer();
-    if (bytes.byteLength < 5000) throw new Error("Capture was unexpectedly small for " + target.key + ".");
-
-    const timestamp = Date.now();
-    const objectKey = "portfolio/workshots/live/" + target.key + "-" + timestamp + ".jpg";
-    const contentType = image.headers.get("content-type") || "image/jpeg";
-    await env.PORTFOLIO_SHOTS.put(objectKey, bytes, {
-      httpMetadata: {
-        contentType: contentType.includes("image/") ? contentType : "image/jpeg",
-        cacheControl: "public, max-age=31536000, immutable"
-      }
-    });
-    return {
-      key: target.key,
-      objectKey,
-      previousObjectKey: screenshots[target.key] && screenshots[target.key].objectKey || null,
-      url: PUBLIC_SHOTS + "/" + objectKey + "?v=" + timestamp,
-      updatedAt: new Date(timestamp).toISOString()
-    };
-  }));
+  }
 
   for (let index = 0; index < results.length; index += 1) {
     const result = results[index];
@@ -165,8 +179,10 @@ async function startWorkshotRefresh(request, env, context, incoming) {
   }
 
   const lastCompleted = state.updatedAt ? Date.parse(state.updatedAt) : 0;
-  if (lastCompleted && now - lastCompleted < REFRESH_INTERVAL &&
-      (state.state === "ready" || state.state === "partial")) {
+  const cooldown = state.state === "ready"
+    ? REFRESH_INTERVAL
+    : state.state === "partial" || state.state === "failed" ? 60000 : 0;
+  if (lastCompleted && now - lastCompleted < cooldown) {
     return jsonResponse({
       state: state.state,
       updatedAt: state.updatedAt,
