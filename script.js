@@ -13,6 +13,20 @@
   const backButton = document.getElementById("btn-back");
   const aboutHome = document.getElementById("about-home");
   const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  const systemThemeQuery = window.matchMedia("(prefers-color-scheme: dark)");
+  function syncPortfolioThemeChrome() {
+    const dark = systemThemeQuery.matches;
+    document.documentElement.style.colorScheme = dark ? "dark" : "light";
+    const themeColor = document.querySelector('meta[name="theme-color"]');
+    if (themeColor) themeColor.setAttribute("content", dark ? "#07130d" : "#f4f3eb");
+  }
+  syncPortfolioThemeChrome();
+  if (typeof systemThemeQuery.addEventListener === "function") {
+    systemThemeQuery.addEventListener("change", syncPortfolioThemeChrome);
+  } else if (typeof systemThemeQuery.addListener === "function") {
+    systemThemeQuery.addListener(syncPortfolioThemeChrome);
+  }
   const nativeRailTimeline = !reduceMotion && !!window.CSS &&
     typeof window.CSS.supports === "function" &&
     window.CSS.supports("view-timeline-name: --work-gallery") &&
@@ -714,7 +728,12 @@
   function previewFrameCommand(frame, action) {
     const origin = previewFrameOrigin(frame);
     if (!frame || !frame.contentWindow || !origin) return;
-    frame.contentWindow.postMessage({ type: "altuvera:portfolio-preview", action }, origin);
+    try {
+      frame.contentWindow.postMessage({ type: "altuvera:portfolio-preview", action }, origin);
+    } catch (error) {
+      // The frame can still be on its initial about:blank document before load.
+      console.debug("Live preview bridge will retry after the frame loads.", error);
+    }
   }
 
   function fitLiveFrame(frame) {
