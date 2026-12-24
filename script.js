@@ -246,6 +246,7 @@
   const previewSyncStatus = document.getElementById("preview-sync-status");
   let visitorTimeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
   let visitorCity = "";
+  let visitorCountry = "";
 
   function renderVisitorClock() {
     if (!visitorClock) return;
@@ -264,7 +265,8 @@
         hour: "numeric", minute: "2-digit", second: "2-digit", hour12: true
       }).format(new Date());
     }
-    visitorClock.textContent = visitorCity ? timeText + " · " + visitorCity.toUpperCase() : timeText;
+    const placeLabel = [visitorCity, visitorCountry].filter(Boolean).join(", ").toUpperCase();
+    visitorClock.textContent = placeLabel ? timeText + " · " + placeLabel : timeText;
   }
 
   async function applyVisitorLocation() {
@@ -288,6 +290,7 @@
         }
       }
       visitorCity = city;
+      visitorCountry = country;
       visitorTimeZone = String(place.timezone || visitorTimeZone).trim() || visitorTimeZone;
       if (visitorLocation) {
         visitorLocation.textContent = [city, country].filter(Boolean).join(", ") || "Location unavailable";
