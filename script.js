@@ -361,7 +361,7 @@
       if (previewSyncStatus && state === "refreshing") {
         previewSyncStatus.textContent = "Refreshing the live Altuvera pages";
       }
-      for (let attempt = 0; attempt < 18 && state === "refreshing"; attempt += 1) {
+      for (let attempt = 0; attempt < 45 && state === "refreshing"; attempt += 1) {
         await delay(1200);
         manifest = await readWorkshotManifest();
         state = (manifest.status && manifest.status.state) || "ready";

@@ -90,7 +90,11 @@ async function captureWorkshots(env) {
           }
         });
         if (image && image.status !== 429) break;
-        if (attempt < 2) await new Promise((resolve) => setTimeout(resolve, 1800 * (attempt + 1)));
+        if (attempt < 2) {
+          const retryAfter = Number(image && image.headers && image.headers.get("retry-after") || 0) * 1000;
+          const backoff = Math.max(retryAfter, attempt === 0 ? 10000 : 20000);
+          await new Promise((resolve) => setTimeout(resolve, backoff));
+        }
       }
 
       if (!image || !image.ok) {
@@ -103,20 +107,32 @@ async function captureWorkshots(env) {
       const timestamp = Date.now();
       const objectKey = "portfolio/workshots/live/" + target.key + "-" + timestamp + ".jpg";
       const contentType = image.headers.get("content-type") || "image/jpeg";
+      const previousObjectKey = screenshots[target.key] && screenshots[target.key].objectKey || null;
+      const updatedAt = new Date(timestamp).toISOString();
+      const liveEntry = {
+        url: PUBLIC_SHOTS + "/" + objectKey + "?v=" + timestamp,
+        objectKey,
+        updatedAt
+      };
       await env.PORTFOLIO_SHOTS.put(objectKey, bytes, {
         httpMetadata: {
           contentType: contentType.includes("image/") ? contentType : "image/jpeg",
           cacheControl: "public, max-age=31536000, immutable"
         }
       });
+      screenshots[target.key] = liveEntry;
+      await writeJson(env.PORTFOLIO_SHOTS, MANIFEST_KEY, {
+        screenshots,
+        updatedAt
+      });
       results.push({
         status: "fulfilled",
         value: {
           key: target.key,
           objectKey,
-          previousObjectKey: screenshots[target.key] && screenshots[target.key].objectKey || null,
-          url: PUBLIC_SHOTS + "/" + objectKey + "?v=" + timestamp,
-          updatedAt: new Date(timestamp).toISOString()
+          previousObjectKey,
+          url: liveEntry.url,
+          updatedAt
         }
       });
     } catch (error) {
