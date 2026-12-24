@@ -298,7 +298,7 @@ async function captureOneWorkshot(env, target) {
 
 function managedObjectKey(objectKey, targetKey, device) {
   if (typeof objectKey !== "string") return false;
-  const livePrefix = "portfolio/workshots/live/" + targetKey + "-";
+  const livePrefix = "portfolio/workshots/live/" + targetKey + "-" + device + "-";
   const adminPrefix = "portfolio/workshots/admin/" + targetKey + "-" + device + "-";
   return objectKey.startsWith(livePrefix) || objectKey.startsWith(adminPrefix);
 }
