@@ -1,10 +1,210 @@
 "use strict";
 
 const ORIGIN = "https://fabrice36.vercel.app";
+const PUBLIC_SHOTS = "https://pub-f48ee2024d3a41c5ba0bc4e7b2fe6c38.r2.dev";
+const MANIFEST_KEY = "portfolio/workshots/live/manifest.json";
+const STATUS_KEY = "portfolio/workshots/live/refresh-state.json";
+const REFRESH_INTERVAL = 10 * 60 * 1000;
+const TARGETS = [
+  { key: "altuvera-home", url: "https://www.altuverasafaris.com/" },
+  { key: "altuvera-destinations", url: "https://www.altuverasafaris.com/destinations" },
+  { key: "volcanoes-national-park", url: "https://www.altuverasafaris.com/destinations/volcanoes-national-park" },
+  { key: "altuvera-about", url: "https://www.altuverasafaris.com/about" }
+];
+
+function jsonResponse(payload, status = 200) {
+  return new Response(JSON.stringify(payload), {
+    status,
+    headers: {
+      "content-type": "application/json; charset=utf-8",
+      "cache-control": "no-store, max-age=0",
+      "x-content-type-options": "nosniff"
+    }
+  });
+}
+
+async function readJson(bucket, key, fallback) {
+  const object = await bucket.get(key);
+  if (!object) return fallback;
+  try {
+    return await object.json();
+  } catch {
+    return fallback;
+  }
+}
+
+async function writeJson(bucket, key, value) {
+  await bucket.put(key, JSON.stringify(value), {
+    httpMetadata: {
+      contentType: "application/json",
+      cacheControl: "no-store, max-age=0"
+    }
+  });
+}
+
+function visitorLocation(request) {
+  const geo = request.cf || {};
+  return jsonResponse({
+    city: String(geo.city || "").trim(),
+    region: String(geo.region || "").trim(),
+    countryCode: String(geo.country || "").trim().toUpperCase(),
+    timezone: String(geo.timezone || "").trim(),
+    fetchedAt: new Date().toISOString()
+  });
+}
+
+async function workshotManifest(env) {
+  const [manifest, status] = await Promise.all([
+    readJson(env.PORTFOLIO_SHOTS, MANIFEST_KEY, { screenshots: {}, updatedAt: null }),
+    readJson(env.PORTFOLIO_SHOTS, STATUS_KEY, { state: "idle", updatedAt: null })
+  ]);
+  return jsonResponse({
+    screenshots: manifest.screenshots || {},
+    updatedAt: manifest.updatedAt || null,
+    status
+  });
+}
+
+async function captureWorkshots(env) {
+  const current = await readJson(env.PORTFOLIO_SHOTS, MANIFEST_KEY, { screenshots: {} });
+  const screenshots = Object.assign({}, current.screenshots || {});
+  const captured = [];
+  const failures = [];
+
+  const results = await Promise.allSettled(TARGETS.map(async (target) => {
+    const image = await env.BROWSER.quickAction("screenshot", {
+      url: target.url,
+      viewport: { width: 1440, height: 1000, deviceScaleFactor: 1 },
+      gotoOptions: { waitUntil: "load", timeout: 45000 },
+      waitForTimeout: 1600,
+      screenshotOptions: {
+        type: "jpeg",
+        quality: 84,
+        fullPage: false,
+        encoding: "binary"
+      }
+    });
+
+    if (!image || !image.ok) {
+      const status = image && image.status ? image.status : "unknown";
+      throw new Error("Browser capture failed for " + target.key + " (" + status + ").");
+    }
+    const bytes = await image.arrayBuffer();
+    if (bytes.byteLength < 5000) throw new Error("Capture was unexpectedly small for " + target.key + ".");
+
+    const timestamp = Date.now();
+    const objectKey = "portfolio/workshots/live/" + target.key + "-" + timestamp + ".jpg";
+    const contentType = image.headers.get("content-type") || "image/jpeg";
+    await env.PORTFOLIO_SHOTS.put(objectKey, bytes, {
+      httpMetadata: {
+        contentType: contentType.includes("image/") ? contentType : "image/jpeg",
+        cacheControl: "public, max-age=31536000, immutable"
+      }
+    });
+    return {
+      key: target.key,
+      objectKey,
+      previousObjectKey: screenshots[target.key] && screenshots[target.key].objectKey || null,
+      url: PUBLIC_SHOTS + "/" + objectKey + "?v=" + timestamp,
+      updatedAt: new Date(timestamp).toISOString()
+    };
+  }));
+
+  for (let index = 0; index < results.length; index += 1) {
+    const result = results[index];
+    if (result.status === "fulfilled") {
+      const item = result.value;
+      captured.push(item);
+      screenshots[item.key] = {
+        url: item.url,
+        objectKey: item.objectKey,
+        updatedAt: item.updatedAt
+      };
+    } else {
+      failures.push({
+        key: TARGETS[index].key,
+        message: String(result.reason && result.reason.message || "Capture failed.")
+      });
+    }
+  }
+
+  const completedAt = new Date().toISOString();
+  if (captured.length) {
+    await writeJson(env.PORTFOLIO_SHOTS, MANIFEST_KEY, {
+      screenshots,
+      updatedAt: completedAt
+    });
+    for (const item of captured) {
+      if (item.previousObjectKey && item.previousObjectKey !== item.objectKey) {
+        await env.PORTFOLIO_SHOTS.delete(item.previousObjectKey).catch(() => {});
+      }
+    }
+  }
+
+  const finalState = {
+    state: captured.length === TARGETS.length ? "ready" : captured.length ? "partial" : "failed",
+    captured: captured.length,
+    total: TARGETS.length,
+    errors: failures,
+    updatedAt: completedAt
+  };
+  await writeJson(env.PORTFOLIO_SHOTS, STATUS_KEY, finalState);
+}
+
+async function startWorkshotRefresh(request, env, context, incoming) {
+  const origin = request.headers.get("origin");
+  if (origin && origin !== incoming.origin) {
+    return jsonResponse({ error: "Origin not allowed." }, 403);
+  }
+
+  const state = await readJson(env.PORTFOLIO_SHOTS, STATUS_KEY, { state: "idle" });
+  const now = Date.now();
+  const startedAt = state.startedAt ? Date.parse(state.startedAt) : 0;
+  if (state.state === "refreshing" && startedAt && now - startedAt < 120000) {
+    return jsonResponse({ state: "refreshing", startedAt: state.startedAt }, 202);
+  }
+
+  const lastCompleted = state.updatedAt ? Date.parse(state.updatedAt) : 0;
+  if (lastCompleted && now - lastCompleted < REFRESH_INTERVAL &&
+      (state.state === "ready" || state.state === "partial")) {
+    return jsonResponse({
+      state: state.state,
+      updatedAt: state.updatedAt,
+      captured: state.captured || 0,
+      total: TARGETS.length
+    });
+  }
+
+  const running = { state: "refreshing", startedAt: new Date(now).toISOString() };
+  await writeJson(env.PORTFOLIO_SHOTS, STATUS_KEY, running);
+  context.waitUntil(captureWorkshots(env).catch(async (error) => {
+    await writeJson(env.PORTFOLIO_SHOTS, STATUS_KEY, {
+      state: "failed",
+      captured: 0,
+      total: TARGETS.length,
+      errors: [{ message: String(error && error.message || "Capture batch failed.") }],
+      updatedAt: new Date().toISOString()
+    });
+  }));
+  return jsonResponse(running, 202);
+}
 
 export default {
-  async fetch(request) {
+  async fetch(request, env, context) {
     const incoming = new URL(request.url);
+
+    if (incoming.pathname === "/api/visitor-location" && request.method === "GET") {
+      return visitorLocation(request);
+    }
+
+    if (incoming.pathname === "/api/workshots/manifest" && request.method === "GET") {
+      return workshotManifest(env);
+    }
+
+    if (incoming.pathname === "/api/workshots/refresh" && request.method === "POST") {
+      return startWorkshotRefresh(request, env, context, incoming);
+    }
+
     const target = new URL(incoming.pathname + incoming.search, ORIGIN);
     const headers = new Headers(request.headers);
 
