@@ -350,15 +350,18 @@ button:focus-visible, input:focus-visible, a:focus-visible { outline: 2px solid 
 .auth-view::before {
   content: "";
   position: fixed;
-  z-index: -1;
+  z-index: 0;
   inset: 0;
+  pointer-events: none;
   background:
-    radial-gradient(ellipse at 50% 44%, rgba(49,91,48,.28), transparent 34rem),
-    rgba(1, 5, 3, .66);
-  -webkit-backdrop-filter: blur(22px) saturate(.82);
-  backdrop-filter: blur(22px) saturate(.82);
+    radial-gradient(ellipse at 50% 44%, rgba(49,91,48,.22), transparent 34rem),
+    rgba(0, 0, 0, .78);
+  -webkit-backdrop-filter: blur(26px) saturate(.72);
+  backdrop-filter: blur(26px) saturate(.72);
 }
 .auth-card {
+  position: relative;
+  z-index: 1;
   width: min(100%, 440px);
   margin: auto;
   padding: clamp(25px, 6vw, 41px);
