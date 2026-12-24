@@ -11,7 +11,6 @@
   const authLoginSurface = document.getElementById("auth-login-surface");
   const authStatus = document.getElementById("auth-status");
   const assetGrid = document.getElementById("asset-grid");
-  const workshotGrid = document.getElementById("workshot-grid");
   const studioStatus = document.getElementById("studio-status");
   const adminEmail = document.getElementById("admin-email");
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -21,12 +20,6 @@
     { key: "about-portrait", title: "About portrait", note: "Profile photo on the story/about screen.", fit: "cover", alt: "Portrait of Fabrice IGIRANEZA" },
     { key: "loader-logo", title: "Loader image", note: "The visual mark shown while the portfolio opens.", fit: "contain", alt: "Fabrice IGIRANEZA portfolio mark" },
     { key: "site-icon", title: "Site icon", note: "Browser tab and mobile home-screen icon.", fit: "contain", alt: "Fabrice IGIRANEZA" }
-  ];
-  const workshotDefinitions = [
-    { key: "altuvera-home", title: "Altuvera Safaris", alt: "Altuvera Safaris homepage" },
-    { key: "altuvera-destinations", title: "Destinations", alt: "Altuvera Safaris destinations page" },
-    { key: "altuvera-explore", title: "Explore", alt: "Altuvera Safaris explore page" },
-    { key: "altuvera-about", title: "About Altuvera", alt: "Altuvera Safaris about page" }
   ];
   const contentGroups = [
     {
@@ -226,7 +219,6 @@
     adminEmail.textContent = user && user.label ? user.label : "Portfolio owner";
     document.getElementById("studio-year").textContent = String(new Date().getFullYear());
     loadAssets();
-    loadWorkshots();
     loadContent();
   }
   async function start() {
@@ -528,197 +520,23 @@
     }
   }
 
-  function workshotVariant(entry, device) {
-    if (!entry) return null;
-    if (entry[device] && entry[device].url) return entry[device];
-    const url = device === "mobile" ? entry.mobileUrl : entry.url;
-    return url ? { url, source: entry.manual ? "admin-upload" : "capture" } : null;
-  }
-
-  function buildWorkshotCard(definition, entry) {
-    const card = document.createElement("article");
-    card.className = "workshot-card";
-    const heading = document.createElement("div");
-    heading.className = "workshot-card-heading";
-    const title = document.createElement("h3");
-    title.textContent = definition.title;
-    const status = document.createElement("span");
-    status.className = "workshot-status" + (entry && entry.manual ? " is-custom" : "");
-    status.textContent = entry && entry.manual ? "CUSTOM CAPTURES" : "LIVE CAPTURES";
-    heading.append(title, status);
-
-    const previews = document.createElement("div");
-    previews.className = "workshot-preview-grid";
-    const deviceControls = [];
-
-    ["desktop", "mobile"].forEach((device) => {
-      const variant = workshotVariant(entry, device);
-      const preview = document.createElement("div");
-      preview.className = "workshot-preview " + (device === "desktop" ? "preview-desktop" : "preview-mobile");
-      const label = document.createElement("span");
-      label.className = "workshot-device-label";
-      label.textContent = device === "desktop" ? "Laptop view" : "Phone view";
-      const frame = document.createElement("div");
-      frame.className = "workshot-preview-frame " + device;
-      const image = document.createElement("img");
-      image.alt = definition.alt + " — " + device + " preview";
-      image.loading = "lazy";
-      image.decoding = "async";
-      image.hidden = !variant || !variant.url;
-      if (variant && variant.url) image.src = variant.url;
-      const empty = document.createElement("span");
-      empty.className = "workshot-empty";
-      empty.textContent = "No capture yet";
-      empty.hidden = Boolean(variant && variant.url);
-      frame.append(image, empty);
-      preview.append(label, frame);
-
-      const input = document.createElement("input");
-      input.className = "workshot-file";
-      input.type = "file";
-      input.accept = "image/jpeg,image/png,image/webp,image/avif";
-      input.setAttribute("aria-label", "Choose " + device + " screenshot for " + definition.title);
-      const actions = document.createElement("div");
-      actions.className = "workshot-device-actions";
-      const choose = document.createElement("button");
-      choose.type = "button";
-      choose.className = "workshot-choose";
-      choose.innerHTML = icon("image") + "<span>Replace image</span>";
-      choose.addEventListener("click", () => input.click());
-      const save = document.createElement("button");
-      save.type = "button";
-      save.className = "workshot-save";
-      save.innerHTML = icon("check") + "<span>Save</span>";
-      save.disabled = true;
-      let selectedFile = null;
-      let previewUrl = null;
-
-      input.addEventListener("change", () => {
-        selectedFile = input.files && input.files[0] ? input.files[0] : null;
-        if (!selectedFile) return;
-        if (!["image/jpeg", "image/png", "image/webp", "image/avif"].includes(selectedFile.type)) {
-          studioMessage("Choose a JPG, PNG, WebP or AVIF screenshot.");
-          selectedFile = null;
-          save.disabled = true;
-          return;
-        }
-        if (previewUrl) URL.revokeObjectURL(previewUrl);
-        previewUrl = URL.createObjectURL(selectedFile);
-        image.src = previewUrl;
-        image.hidden = false;
-        empty.hidden = true;
-        save.disabled = false;
-        status.textContent = "READY TO SAVE";
-        status.classList.add("is-custom");
-      });
-
-      save.addEventListener("click", async () => {
-        if (!selectedFile) return;
-        save.disabled = true;
-        save.querySelector("span").textContent = "Saving…";
-        try {
-          const optimized = await optimizeImage(selectedFile);
-          const base64 = await toBase64(optimized.blob);
-          await request("/api/workshots/manage", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              key: definition.key,
-              device,
-              fileName: selectedFile.name,
-              contentType: optimized.blob.type || "image/webp",
-              base64,
-              altText: definition.alt + " screenshot — " + device
-            })
-          });
-          if (previewUrl) URL.revokeObjectURL(previewUrl);
-          studioMessage(definition.title + " " + device + " screenshot updated.");
-          await loadWorkshots();
-        } catch (error) {
-          studioMessage(error.message || "The screenshot could not be saved.");
-          save.disabled = false;
-        } finally {
-          save.querySelector("span").textContent = "Save";
-        }
-      });
-
-      actions.append(choose, save);
-      preview.append(input, actions);
-      previews.appendChild(preview);
-      deviceControls.push({ input, image, empty, previewUrl });
-    });
-
-    const footer = document.createElement("div");
-    footer.className = "workshot-card-footer";
-    const note = document.createElement("span");
-    note.textContent = "Choose a preview to replace it. No image address is needed.";
-    const restore = document.createElement("button");
-    restore.type = "button";
-    restore.className = "workshot-restore";
-    restore.textContent = "Restore automatic captures";
-    restore.hidden = !(entry && entry.manual);
-    restore.addEventListener("click", async () => {
-      restore.disabled = true;
-      try {
-        await request("/api/workshots/manage", {
-          method: "DELETE",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ key: definition.key })
-        });
-        studioMessage(definition.title + " restored to automatic captures.");
-        await loadWorkshots();
-      } catch (error) {
-        studioMessage(error.message || "The original captures could not be restored.");
-        restore.disabled = false;
-      }
-    });
-    footer.append(note, restore);
-    card.append(heading, previews, footer);
-    return card;
-  }
-
-  async function loadWorkshots() {
-    if (!workshotGrid) return;
-    workshotGrid.innerHTML = '<div class="loading-card"><span class="loading-spinner"></span>Loading screenshot previews</div>';
-    try {
-      const result = await request("/api/workshots/manage");
-      const screenshots = result.screenshots || {};
-      workshotGrid.replaceChildren();
-      workshotDefinitions.forEach((definition) => {
-        workshotGrid.appendChild(buildWorkshotCard(definition, screenshots[definition.key] || null));
-      });
-    } catch (error) {
-      workshotGrid.innerHTML = '<div class="loading-card">Screenshot previews could not be loaded. Sign in again and retry.</div>';
-      studioMessage(error.message || "The screenshot library is unavailable.");
-    }
-  }
-
-
   function setActiveTab(tab) {
-    const images = tab === "images";
-    const content = tab === "content";
-    const screenshots = tab === "workshots";
     const panels = {
       images: document.getElementById("images-panel"),
-      content: document.getElementById("content-panel"),
-      workshots: document.getElementById("workshots-panel")
+      content: document.getElementById("content-panel")
     };
     const buttons = {
       images: document.getElementById("tab-images"),
-      content: document.getElementById("tab-content"),
-      workshots: document.getElementById("tab-workshots")
+      content: document.getElementById("tab-content")
     };
     Object.keys(panels).forEach((key) => {
       panels[key].hidden = key !== tab;
       buttons[key].classList.toggle("active", key === tab);
       buttons[key].setAttribute("aria-selected", String(key === tab));
     });
-    if (screenshots) loadWorkshots();
   }
   document.getElementById("tab-images").addEventListener("click", () => setActiveTab("images"));
   document.getElementById("tab-content").addEventListener("click", () => setActiveTab("content"));
-  document.getElementById("tab-workshots").addEventListener("click", () => setActiveTab("workshots"));
-
 
   function renderContentFields(content) {
     const target = document.getElementById("content-fields");

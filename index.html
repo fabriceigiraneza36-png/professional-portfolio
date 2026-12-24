@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <meta name="theme-color" content="#f4f3eb" />
+  <meta name="color-scheme" content="light dark" />
   <meta name="color-scheme" content="light" />
   <title>Fabrice IGIRANEZA — Tourism Specialist &amp; Founder of Altuvera Safaris</title>
   <link id="site-favicon" rel="icon" type="image/png" sizes="192x192" href="https://res.cloudinary.com/mcrxhhen/image/upload/c_fill,g_face,w_192,h_192,b_rgb:07110f,f_png,q_auto/v1797329529/ce0f3517ca896eac7772cadf4c67aa0d41/team/53e01752-e3fa-4f14-8faa-8dd5fa0f23ec-1797329528671-u2hvku.jpg" />
@@ -12,7 +13,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link rel="preconnect" href="https://res.cloudinary.com" />
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Newsreader:ital,opsz,wght@0,6..72,400..700;1,6..72,400..600&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=portfolio-native-scroll-timeline-20261224" />
+  <link rel="stylesheet" href="styles.css?v=live-device-theme-20261224" />
   <link rel="manifest" href="/api/manifest" />
 </head>
 <body>
@@ -56,6 +57,7 @@
         <button class="mobile-preview-link" type="button" data-view-target="selected-work">View the work <svg class="icon"><use href="#icon-arrow-down"/></svg></button>
 
         <div class="hero-grid">
+          <canvas class="hero-particle-canvas" id="hero-particles" aria-hidden="true"></canvas>
           <div class="hero-copy">
             <p class="hero-time" id="visitor-clock" aria-live="off">Loading local time…</p>
             <h1 class="hero-title"><span>Curating journeys</span><span class="hero-name">across <em>East Africa.</em></span></h1>
@@ -156,53 +158,40 @@
             <span class="work-sync-status sr-only" id="preview-sync-status" aria-live="polite">Showing the latest saved previews</span>
           </header>
           <div class="work-scroll-outer" id="work-scroll-outer">
-            <div class="work-sticky-stage" id="work-sticky-stage" tabindex="0" aria-label="Altuvera website screenshot slideshow">
+            <div class="work-sticky-stage" id="work-sticky-stage" aria-label="Scroll-driven live Altuvera website previews">
               <div class="work-rail-window" id="work-rail-window">
                 <div class="work-grid" id="work-grid" role="list" aria-label="Altuvera website screenshots">
                   <article class="work-card" role="group" aria-label="Screenshot 1 of 4">
   <div class="work-card-heading"><h2>Altuvera Safaris</h2><a class="work-open" href="https://www.altuverasafaris.com/" target="_blank" rel="noopener noreferrer" aria-label="Open Altuvera Safaris on Altuvera Safaris"><svg class="icon"><use href="#icon-arrow-up-right"/></svg></a></div>
   <div class="work-preview device-stage">
-    <div class="device-laptop" aria-label="Laptop preview"><div class="laptop-screen-shell"><span class="laptop-camera"></span><div class="device-screen"><img class="site-screenshot desktop-shot" data-workshot-key="altuvera-home" data-workshot-device="desktop" src="https://pub-f48ee2024d3a41c5ba0bc4e7b2fe6c38.r2.dev/portfolio/workshots/v2/altuvera-home.jpg" alt="Altuvera Safaris shown in a desktop browser" loading="lazy" decoding="async" /></div></div><div class="laptop-base"><span></span></div></div>
-    <div class="device-phone" aria-label="Phone preview"><div class="phone-bezel"><span class="phone-island"></span><div class="device-screen"><img class="site-screenshot mobile-shot" data-workshot-key="altuvera-home" data-workshot-device="mobile" src="https://pub-f48ee2024d3a41c5ba0bc4e7b2fe6c38.r2.dev/portfolio/workshots/v2/altuvera-home.jpg" alt="Altuvera Safaris shown in a mobile browser" loading="lazy" decoding="async" /></div><span class="phone-home-indicator"></span></div></div>
+    <div class="device-laptop macbook-pro" aria-label="14-inch MacBook Pro live browser preview"><div class="laptop-screen-shell"><span class="laptop-notch"></span><div class="device-screen"><img class="site-screenshot desktop-shot" data-workshot-key="altuvera-home" data-workshot-device="desktop" src="https://pub-f48ee2024d3a41c5ba0bc4e7b2fe6c38.r2.dev/portfolio/workshots/v2/altuvera-home.jpg" alt="Altuvera Safaris shown in a desktop browser" loading="lazy" decoding="async" /><iframe class="site-live-frame" data-preview-device="desktop" title="home in MacBook Pro" src="https://www.altuverasafaris.com/" loading="lazy" referrerpolicy="strict-origin-when-cross-origin" sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox allow-top-navigation-by-user-activation" allow="autoplay; clipboard-write; fullscreen"></iframe></div></div><div class="laptop-base"><span></span></div></div>
+    <div class="device-phone iphone-18-pro" aria-label="iPhone 18 Pro live browser preview"><div class="phone-bezel"><span class="phone-island"></span><div class="device-screen"><img class="site-screenshot mobile-shot" data-workshot-key="altuvera-home" data-workshot-device="mobile" src="https://pub-f48ee2024d3a41c5ba0bc4e7b2fe6c38.r2.dev/portfolio/workshots/v2/altuvera-home.jpg" alt="Altuvera Safaris shown in a mobile browser" loading="lazy" decoding="async" /><iframe class="site-live-frame" data-preview-device="mobile" title="home in iPhone 18 Pro" src="https://www.altuverasafaris.com/" loading="lazy" referrerpolicy="strict-origin-when-cross-origin" sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox allow-top-navigation-by-user-activation" allow="autoplay; clipboard-write; fullscreen"></iframe></div><span class="phone-home-indicator"></span></div></div>
   </div>
 </article>
 <article class="work-card">
   <div class="work-card-heading"><h2>Destinations</h2><a class="work-open" href="https://www.altuverasafaris.com/destinations" target="_blank" rel="noopener noreferrer" aria-label="Open Destinations on Altuvera Safaris"><svg class="icon"><use href="#icon-arrow-up-right"/></svg></a></div>
   <div class="work-preview device-stage">
-    <div class="device-laptop" aria-label="Laptop preview"><div class="laptop-screen-shell"><span class="laptop-camera"></span><div class="device-screen"><img class="site-screenshot desktop-shot" data-workshot-key="altuvera-destinations" data-workshot-device="desktop" src="https://pub-f48ee2024d3a41c5ba0bc4e7b2fe6c38.r2.dev/portfolio/workshots/v2/altuvera-destinations.jpg" alt="Destinations shown in a desktop browser" loading="lazy" decoding="async" /></div></div><div class="laptop-base"><span></span></div></div>
-    <div class="device-phone" aria-label="Phone preview"><div class="phone-bezel"><span class="phone-island"></span><div class="device-screen"><img class="site-screenshot mobile-shot" data-workshot-key="altuvera-destinations" data-workshot-device="mobile" src="https://pub-f48ee2024d3a41c5ba0bc4e7b2fe6c38.r2.dev/portfolio/workshots/v2/altuvera-destinations.jpg" alt="Destinations shown in a mobile browser" loading="lazy" decoding="async" /></div><span class="phone-home-indicator"></span></div></div>
+    <div class="device-laptop macbook-pro" aria-label="14-inch MacBook Pro live browser preview"><div class="laptop-screen-shell"><span class="laptop-notch"></span><div class="device-screen"><img class="site-screenshot desktop-shot" data-workshot-key="altuvera-destinations" data-workshot-device="desktop" src="https://pub-f48ee2024d3a41c5ba0bc4e7b2fe6c38.r2.dev/portfolio/workshots/v2/altuvera-destinations.jpg" alt="Destinations shown in a desktop browser" loading="lazy" decoding="async" /><iframe class="site-live-frame" data-preview-device="desktop" title="destinations in MacBook Pro" src="https://www.altuverasafaris.com/destinations" loading="lazy" referrerpolicy="strict-origin-when-cross-origin" sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox allow-top-navigation-by-user-activation" allow="autoplay; clipboard-write; fullscreen"></iframe></div></div><div class="laptop-base"><span></span></div></div>
+    <div class="device-phone iphone-18-pro" aria-label="iPhone 18 Pro live browser preview"><div class="phone-bezel"><span class="phone-island"></span><div class="device-screen"><img class="site-screenshot mobile-shot" data-workshot-key="altuvera-destinations" data-workshot-device="mobile" src="https://pub-f48ee2024d3a41c5ba0bc4e7b2fe6c38.r2.dev/portfolio/workshots/v2/altuvera-destinations.jpg" alt="Destinations shown in a mobile browser" loading="lazy" decoding="async" /><iframe class="site-live-frame" data-preview-device="mobile" title="destinations in iPhone 18 Pro" src="https://www.altuverasafaris.com/destinations" loading="lazy" referrerpolicy="strict-origin-when-cross-origin" sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox allow-top-navigation-by-user-activation" allow="autoplay; clipboard-write; fullscreen"></iframe></div><span class="phone-home-indicator"></span></div></div>
   </div>
 </article>
 <article class="work-card">
   <div class="work-card-heading"><h2>Explore</h2><a class="work-open" href="https://www.altuverasafaris.com/explore" target="_blank" rel="noopener noreferrer" aria-label="Open Explore on Altuvera Safaris"><svg class="icon"><use href="#icon-arrow-up-right"/></svg></a></div>
   <div class="work-preview device-stage">
-    <div class="device-laptop" aria-label="Laptop preview"><div class="laptop-screen-shell"><span class="laptop-camera"></span><div class="device-screen"><img class="site-screenshot desktop-shot" data-workshot-key="altuvera-explore" data-workshot-device="desktop" src="https://pub-f48ee2024d3a41c5ba0bc4e7b2fe6c38.r2.dev/portfolio/workshots/v2/altuvera-explore.jpg" alt="Explore shown in a desktop browser" loading="lazy" decoding="async" /></div></div><div class="laptop-base"><span></span></div></div>
-    <div class="device-phone" aria-label="Phone preview"><div class="phone-bezel"><span class="phone-island"></span><div class="device-screen"><img class="site-screenshot mobile-shot" data-workshot-key="altuvera-explore" data-workshot-device="mobile" src="https://pub-f48ee2024d3a41c5ba0bc4e7b2fe6c38.r2.dev/portfolio/workshots/v2/altuvera-explore.jpg" alt="Explore shown in a mobile browser" loading="lazy" decoding="async" /></div><span class="phone-home-indicator"></span></div></div>
+    <div class="device-laptop macbook-pro" aria-label="14-inch MacBook Pro live browser preview"><div class="laptop-screen-shell"><span class="laptop-notch"></span><div class="device-screen"><img class="site-screenshot desktop-shot" data-workshot-key="altuvera-explore" data-workshot-device="desktop" src="https://pub-f48ee2024d3a41c5ba0bc4e7b2fe6c38.r2.dev/portfolio/workshots/v2/altuvera-explore.jpg" alt="Explore shown in a desktop browser" loading="lazy" decoding="async" /><iframe class="site-live-frame" data-preview-device="desktop" title="explore in MacBook Pro" src="https://www.altuverasafaris.com/explore" loading="lazy" referrerpolicy="strict-origin-when-cross-origin" sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox allow-top-navigation-by-user-activation" allow="autoplay; clipboard-write; fullscreen"></iframe></div></div><div class="laptop-base"><span></span></div></div>
+    <div class="device-phone iphone-18-pro" aria-label="iPhone 18 Pro live browser preview"><div class="phone-bezel"><span class="phone-island"></span><div class="device-screen"><img class="site-screenshot mobile-shot" data-workshot-key="altuvera-explore" data-workshot-device="mobile" src="https://pub-f48ee2024d3a41c5ba0bc4e7b2fe6c38.r2.dev/portfolio/workshots/v2/altuvera-explore.jpg" alt="Explore shown in a mobile browser" loading="lazy" decoding="async" /><iframe class="site-live-frame" data-preview-device="mobile" title="explore in iPhone 18 Pro" src="https://www.altuverasafaris.com/explore" loading="lazy" referrerpolicy="strict-origin-when-cross-origin" sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox allow-top-navigation-by-user-activation" allow="autoplay; clipboard-write; fullscreen"></iframe></div><span class="phone-home-indicator"></span></div></div>
   </div>
 </article>
 <article class="work-card">
   <div class="work-card-heading"><h2>About Altuvera</h2><a class="work-open" href="https://www.altuverasafaris.com/about" target="_blank" rel="noopener noreferrer" aria-label="Open About Altuvera on Altuvera Safaris"><svg class="icon"><use href="#icon-arrow-up-right"/></svg></a></div>
   <div class="work-preview device-stage">
-    <div class="device-laptop" aria-label="Laptop preview"><div class="laptop-screen-shell"><span class="laptop-camera"></span><div class="device-screen"><img class="site-screenshot desktop-shot" data-workshot-key="altuvera-about" data-workshot-device="desktop" src="https://pub-f48ee2024d3a41c5ba0bc4e7b2fe6c38.r2.dev/portfolio/workshots/v2/altuvera-about.jpg" alt="About Altuvera shown in a desktop browser" loading="lazy" decoding="async" /></div></div><div class="laptop-base"><span></span></div></div>
-    <div class="device-phone" aria-label="Phone preview"><div class="phone-bezel"><span class="phone-island"></span><div class="device-screen"><img class="site-screenshot mobile-shot" data-workshot-key="altuvera-about" data-workshot-device="mobile" src="https://pub-f48ee2024d3a41c5ba0bc4e7b2fe6c38.r2.dev/portfolio/workshots/v2/altuvera-about.jpg" alt="About Altuvera shown in a mobile browser" loading="lazy" decoding="async" /></div><span class="phone-home-indicator"></span></div></div>
+    <div class="device-laptop macbook-pro" aria-label="14-inch MacBook Pro live browser preview"><div class="laptop-screen-shell"><span class="laptop-notch"></span><div class="device-screen"><img class="site-screenshot desktop-shot" data-workshot-key="altuvera-about" data-workshot-device="desktop" src="https://pub-f48ee2024d3a41c5ba0bc4e7b2fe6c38.r2.dev/portfolio/workshots/v2/altuvera-about.jpg" alt="About Altuvera shown in a desktop browser" loading="lazy" decoding="async" /><iframe class="site-live-frame" data-preview-device="desktop" title="about in MacBook Pro" src="https://www.altuverasafaris.com/about" loading="lazy" referrerpolicy="strict-origin-when-cross-origin" sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox allow-top-navigation-by-user-activation" allow="autoplay; clipboard-write; fullscreen"></iframe></div></div><div class="laptop-base"><span></span></div></div>
+    <div class="device-phone iphone-18-pro" aria-label="iPhone 18 Pro live browser preview"><div class="phone-bezel"><span class="phone-island"></span><div class="device-screen"><img class="site-screenshot mobile-shot" data-workshot-key="altuvera-about" data-workshot-device="mobile" src="https://pub-f48ee2024d3a41c5ba0bc4e7b2fe6c38.r2.dev/portfolio/workshots/v2/altuvera-about.jpg" alt="About Altuvera shown in a mobile browser" loading="lazy" decoding="async" /><iframe class="site-live-frame" data-preview-device="mobile" title="about in iPhone 18 Pro" src="https://www.altuverasafaris.com/about" loading="lazy" referrerpolicy="strict-origin-when-cross-origin" sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox allow-top-navigation-by-user-activation" allow="autoplay; clipboard-write; fullscreen"></iframe></div><span class="phone-home-indicator"></span></div></div>
   </div>
 </article>
                 </div>
               </div>
-              <nav class="work-slide-controls" aria-label="Screenshot navigation">
-                <button class="work-slide-button" type="button" data-work-slide-prev aria-label="Previous screenshot" disabled>
-                  <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>
-                </button>
-                <div class="work-slide-progress" aria-live="polite">
-                  <span class="work-slide-current" data-work-slide-current>01</span>
-                  <span class="work-slide-divider">/</span>
-                  <span class="work-slide-total" data-work-slide-total>04</span>
-                  <span class="work-slide-progress-track" aria-hidden="true"><span data-work-slide-progress></span></span>
-                </div>
-                <button class="work-slide-button" type="button" data-work-slide-next aria-label="Next screenshot">
-                  <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg>
-                </button>
-              </nav>
+
             </div>
           </div>
         </div>

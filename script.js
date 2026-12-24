@@ -137,6 +137,165 @@
   window.addEventListener("hashchange", () => setView(currentViewFromHash(), "right", false));
   setView(currentViewFromHash(), "left", false);
 
+  function setupScrollRevealMotion() {
+    const selectors = [
+      "#about .about-visual", "#about .about-copy", "#about .about-fact",
+      "#contact .contact-copy", "#contact .contact-method",
+      ".portfolio-footer"
+    ];
+    const elements = Array.from(document.querySelectorAll(selectors.join(",")));
+    elements.forEach((element, index) => {
+      element.classList.add("scroll-reveal");
+      element.style.setProperty("--scroll-reveal-delay", (index % 4) * 75 + "ms");
+    });
+    if (reduceMotion || !("IntersectionObserver" in window)) {
+      elements.forEach((element) => element.classList.add("is-in-view"));
+      return;
+    }
+    const observer = new IntersectionObserver((entries, currentObserver) => {
+      entries.forEach((entry) => {
+        if (!entry.isIntersecting) return;
+        entry.target.classList.add("is-in-view");
+        currentObserver.unobserve(entry.target);
+      });
+    }, { threshold: .14, rootMargin: "0px 0px -7% 0px" });
+    elements.forEach((element) => observer.observe(element));
+  }
+
+  function setupHeroParticleMerging() {
+    const canvas = document.getElementById("hero-particles");
+    if (!canvas || reduceMotion || !canvas.getContext) return;
+    const context = canvas.getContext("2d", { alpha: true });
+    if (!context) return;
+
+    const particles = Array.from({ length: 58 }, (_, index) => ({
+      x: Math.random(), y: Math.random(),
+      vx: 0, vy: 0,
+      phase: Math.random() * Math.PI * 2,
+      radius: .75 + Math.random() * 1.25,
+      group: index % 3
+    }));
+    const hubs = [
+      { x: .24, y: .29 },
+      { x: .68, y: .43 },
+      { x: .43, y: .78 }
+    ];
+    let width = 0;
+    let height = 0;
+    let frame = 0;
+    let visible = false;
+    let dpr = 1;
+    const accent = getComputedStyle(document.documentElement).getPropertyValue("--green-bright").trim() || "#4c784f";
+
+    function resize() {
+      const bounds = canvas.getBoundingClientRect();
+      if (!bounds.width || !bounds.height) return;
+      width = bounds.width;
+      height = bounds.height;
+      dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+      canvas.width = Math.round(width * dpr);
+      canvas.height = Math.round(height * dpr);
+      context.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+
+    function draw(timestamp) {
+      frame = 0;
+      if (!visible || document.visibilityState !== "visible" ||
+          !hero.classList.contains("is-active")) return;
+      context.clearRect(0, 0, width, height);
+      const time = timestamp * .0002;
+      const points = [];
+
+      particles.forEach((particle) => {
+        const hub = hubs[particle.group];
+        const driftX = Math.sin(time + particle.phase) * .018;
+        const driftY = Math.cos(time * .86 + particle.phase) * .022;
+        const dx = (hub.x + driftX - particle.x) * width;
+        const dy = (hub.y + driftY - particle.y) * height;
+        particle.vx = (particle.vx + dx * .000065 + Math.sin(time * 1.1 + particle.phase) * .0012) * .984;
+        particle.vy = (particle.vy + dy * .000065 + Math.cos(time + particle.phase) * .0012) * .984;
+        particle.x += particle.vx;
+        particle.y += particle.vy;
+        if (particle.x < -.02) particle.x = 1.02;
+        if (particle.x > 1.02) particle.x = -.02;
+        if (particle.y < -.02) particle.y = 1.02;
+        if (particle.y > 1.02) particle.y = -.02;
+        points.push({ x: particle.x * width, y: particle.y * height, r: particle.radius });
+      });
+
+      context.lineWidth = .7;
+      for (let i = 0; i < points.length; i += 1) {
+        for (let j = i + 1; j < points.length; j += 1) {
+          const dx = points[i].x - points[j].x;
+          const dy = points[i].y - points[j].y;
+          const distance = Math.hypot(dx, dy);
+          if (distance > 62) continue;
+          context.globalAlpha = (1 - distance / 62) * .2;
+          context.strokeStyle = accent;
+          context.beginPath();
+          context.moveTo(points[i].x, points[i].y);
+          context.lineTo(points[j].x, points[j].y);
+          context.stroke();
+        }
+      }
+      points.forEach((point) => {
+        context.globalAlpha = .4;
+        context.fillStyle = accent;
+        context.beginPath();
+        context.arc(point.x, point.y, point.r, 0, Math.PI * 2);
+        context.fill();
+      });
+      hubs.forEach((hub, index) => {
+        const x = hub.x * width;
+        const y = hub.y * height;
+        const glow = context.createRadialGradient(x, y, 0, x, y, 42);
+        glow.addColorStop(0, accent + "24");
+        glow.addColorStop(1, accent + "00");
+        context.globalAlpha = .55;
+        context.fillStyle = glow;
+        context.beginPath();
+        context.arc(x, y, 42, 0, Math.PI * 2);
+        context.fill();
+        context.globalAlpha = .42 + Math.sin(time * 2 + index) * .08;
+        context.fillStyle = accent;
+        context.beginPath();
+        context.arc(x, y, 4.5 + Math.sin(time * 2 + index) * 1.4, 0, Math.PI * 2);
+        context.fill();
+      });
+      context.globalAlpha = 1;
+      frame = requestAnimationFrame(draw);
+    }
+
+    const observer = new IntersectionObserver((entries) => {
+      visible = entries.some((entry) => entry.isIntersecting);
+      if (visible && !frame && hero.classList.contains("is-active")) {
+        resize();
+        frame = requestAnimationFrame(draw);
+      } else if (!visible && frame) {
+        cancelAnimationFrame(frame);
+        frame = 0;
+      }
+    }, { threshold: .05 });
+    observer.observe(canvas);
+    window.addEventListener("resize", resize, { passive: true });
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState !== "visible" && frame) {
+        cancelAnimationFrame(frame);
+        frame = 0;
+      } else if (document.visibilityState === "visible" && visible && hero.classList.contains("is-active") && !frame) {
+        frame = requestAnimationFrame(draw);
+      }
+    });
+    const viewObserver = new MutationObserver(() => {
+      if (hero.classList.contains("is-active") && visible && !frame) frame = requestAnimationFrame(draw);
+      else if (!hero.classList.contains("is-active") && frame) {
+        cancelAnimationFrame(frame);
+        frame = 0;
+      }
+    });
+    viewObserver.observe(hero, { attributes: true, attributeFilter: ["class"] });
+  }
+
   function setupFingerDepth() {
     const visual = document.querySelector(".hero-visual");
     if (!visual) return;
@@ -547,70 +706,98 @@
   const previewStates = new WeakMap();
   const visibleWorkCards = new Set();
 
+  function previewFrameOrigin(frame) {
+    try { return new URL(frame.src, window.location.href).origin; }
+    catch { return ""; }
+  }
+
+  function previewFrameCommand(frame, action) {
+    const origin = previewFrameOrigin(frame);
+    if (!frame || !frame.contentWindow || !origin) return;
+    frame.contentWindow.postMessage({ type: "altuvera:portfolio-preview", action }, origin);
+  }
+
+  function fitLiveFrame(frame) {
+    const screen = frame && frame.closest(".device-screen");
+    if (!screen || !screen.clientWidth || !screen.clientHeight) return;
+    const mobile = frame.dataset.previewDevice === "mobile";
+    const viewportWidth = mobile ? 390 : 1440;
+    const viewportHeight = mobile ? 844 : 900;
+    const scale = Math.min(screen.clientWidth / viewportWidth, screen.clientHeight / viewportHeight);
+    frame.style.setProperty("--preview-scale", Math.max(.08, scale).toFixed(4));
+  }
+
+  const liveDeviceFrames = Array.from(document.querySelectorAll(".site-live-frame"));
+  liveDeviceFrames.forEach((frame) => {
+    fitLiveFrame(frame);
+    frame.addEventListener("load", () => {
+      fitLiveFrame(frame);
+      const card = frame.closest(".work-card");
+      const state = card && previewStates.get(card);
+      if (state && state.visible && screenshotsView.classList.contains("is-active")) {
+        previewFrameCommand(frame, "start");
+      }
+    });
+  });
+
+  if ("ResizeObserver" in window) {
+    const deviceResizeObserver = new ResizeObserver((entries) => {
+      entries.forEach((entry) => {
+        const frame = entry.target.querySelector(".site-live-frame");
+        if (frame) fitLiveFrame(frame);
+      });
+    });
+    document.querySelectorAll(".device-screen").forEach((screen) => deviceResizeObserver.observe(screen));
+  } else {
+    window.addEventListener("resize", () => liveDeviceFrames.forEach(fitLiveFrame), { passive: true });
+  }
+
+  window.addEventListener("message", (event) => {
+    if (!event.data || event.data.type !== "altuvera:portfolio-preview-ready") return;
+    const frame = liveDeviceFrames.find((candidate) => candidate.contentWindow === event.source);
+    if (!frame || event.origin !== previewFrameOrigin(frame)) return;
+    const screen = frame.closest(".device-screen");
+    if (screen) screen.classList.add("is-live-ready");
+    fitLiveFrame(frame);
+  });
+
   function stopPreviewAutoScroll(card) {
     const state = previewStates.get(card);
-    if (!state) return;
-    state.visible = false;
-    if (state.timer) window.clearTimeout(state.timer);
-    if (state.animation) state.animation.cancel();
-    state.timer = null;
-    state.animation = null;
-    card.querySelectorAll(".device-screen .site-screenshot").forEach((image) => {
-      image.style.transform = "";
+    if (state) {
+      state.visible = false;
+      if (state.timer) window.clearTimeout(state.timer);
+      state.timer = null;
+    }
+    card.querySelectorAll(".site-live-frame").forEach((frame) => previewFrameCommand(frame, "stop"));
+  }
+
+  function runPreviewScrollCycle(card, state) {
+    if (!state.visible || document.visibilityState !== "visible" ||
+        !screenshotsView.classList.contains("is-active") || reduceMotion) return;
+    card.querySelectorAll(".site-live-frame").forEach((frame) => {
+      fitLiveFrame(frame);
+      previewFrameCommand(frame, "start");
     });
   }
 
-  function activePreviewScreen(card) {
-    return Array.from(card.querySelectorAll(".device-screen")).find((screen) => screen.getClientRects().length > 0);
-  }
-
-  async function runPreviewScrollCycle(card, state) {
-    if (!state.visible || document.visibilityState !== "visible" || reduceMotion) return;
-    const screen = activePreviewScreen(card);
-    const image = screen && screen.querySelector(".site-screenshot");
-    if (!screen || !image || !image.complete || image.naturalHeight < 2) {
-      state.timer = window.setTimeout(() => runPreviewScrollCycle(card, state), 1800);
-      return;
-    }
-    const distance = Math.max(0, image.getBoundingClientRect().height - screen.clientHeight);
-    if (distance < 18) return;
-
-    const duration = Math.max(10000, Math.min(32000, distance * 15));
-    const down = image.animate(
-      [{ transform: "translate3d(0,0,0)" }, { transform: "translate3d(0,-" + distance + "px,0)" }],
-      { duration, easing: "linear", fill: "forwards" }
-    );
-    state.animation = down;
-    try { await down.finished; } catch { return; }
-    if (!state.visible || document.visibilityState !== "visible") return;
-
-    const up = image.animate(
-      [{ transform: "translate3d(0,-" + distance + "px,0)" }, { transform: "translate3d(0,0,0)" }],
-      { duration, easing: "linear", fill: "forwards" }
-    );
-    state.animation = up;
-    try { await up.finished; } catch { return; }
-    if (state.visible && document.visibilityState === "visible") runPreviewScrollCycle(card, state);
-  }
-
   function startPreviewAutoScroll(card) {
-    if (reduceMotion) return;
+    if (reduceMotion || document.visibilityState !== "visible" ||
+        !screenshotsView.classList.contains("is-active")) return;
     let state = previewStates.get(card);
     if (!state) {
-      state = { visible: false, timer: null, animation: null };
+      state = { visible: false, timer: null };
       previewStates.set(card, state);
     }
     state.visible = true;
     if (state.timer) window.clearTimeout(state.timer);
-    if (state.animation) state.animation.cancel();
-    state.timer = window.setTimeout(() => runPreviewScrollCycle(card, state), 10000);
+    state.timer = window.setTimeout(() => runPreviewScrollCycle(card, state), 850);
   }
 
   if (!reduceMotion && "IntersectionObserver" in window) {
     const workObserver = new IntersectionObserver((entries) => {
       entries.forEach((entry) => {
         const card = entry.target;
-        if (entry.isIntersecting && entry.intersectionRatio >= .28) {
+        if (entry.isIntersecting && entry.intersectionRatio >= .28 && screenshotsView.classList.contains("is-active")) {
           card.classList.add("is-visible");
           visibleWorkCards.add(card);
           startPreviewAutoScroll(card);
@@ -633,11 +820,6 @@
   const workStickyStage = document.getElementById("work-sticky-stage");
   const workRailWindow = document.getElementById("work-rail-window");
   const workRailTrack = document.getElementById("work-grid");
-  const workSlidePrev = document.querySelector("[data-work-slide-prev]");
-  const workSlideNext = document.querySelector("[data-work-slide-next]");
-  const workSlideCurrent = document.querySelector("[data-work-slide-current]");
-  const workSlideTotal = document.querySelector("[data-work-slide-total]");
-  const workSlideProgress = document.querySelector("[data-work-slide-progress]");
   let workRailMetrics = { start: 0, travel: 0, height: 0, count: workCards.length };
   let workRailFrame = 0;
   let workRailLayoutFrame = 0;
@@ -670,7 +852,6 @@
       height: viewportHeight,
       count: workCards.length
     };
-    if (workSlideTotal) workSlideTotal.textContent = String(workCards.length).padStart(2, "0");
     return true;
   }
 
@@ -684,10 +865,6 @@
     const activeIndex = Math.round(progress * Math.max(0, workRailMetrics.count - 1));
     const horizontalDistance = Math.max(0, workRailWindow.clientWidth) * Math.max(0, workRailMetrics.count - 1);
     if (!nativeRailTimeline) workRailTrack.style.transform = "translate3d(" + (-horizontalDistance * progress).toFixed(2) + "px,0,0)";
-    if (workSlideCurrent) workSlideCurrent.textContent = String(activeIndex + 1).padStart(2, "0");
-    if (workSlideProgress) workSlideProgress.style.width = (progress * 100).toFixed(2) + "%";
-    if (workSlidePrev) workSlidePrev.disabled = activeIndex === 0;
-    if (workSlideNext) workSlideNext.disabled = activeIndex >= workRailMetrics.count - 1;
     workCards.forEach((card, index) => {
       const active = index === activeIndex;
       card.classList.toggle("is-active", active);
@@ -715,40 +892,11 @@
     });
   }
 
-  function goToWorkSlide(index) {
-    if (!workScrollOuter || !screenshotsView || !workCards.length) return;
-    if (!workRailMetrics.height) measureWorkRail();
-    const safeIndex = Math.min(workCards.length - 1, Math.max(0, index));
-    const fraction = workCards.length > 1 ? safeIndex / (workCards.length - 1) : 0;
-    const destination = workRailMetrics.start + workRailMetrics.travel * fraction;
-    screenshotsView.scrollTo({
-      top: Math.max(0, destination),
-      behavior: reduceMotion ? "auto" : "smooth"
-    });
-  }
-
   if (!reduceMotion && workScrollOuter && workStickyStage && workRailWindow && workRailTrack && screenshotsView) {
     screenshotsView.addEventListener("scroll", scheduleWorkRailFrame, { passive: true });
     window.addEventListener("resize", scheduleWorkRailLayout, { passive: true });
     window.addEventListener("orientationchange", scheduleWorkRailLayout, { passive: true });
     if (window.visualViewport) window.visualViewport.addEventListener("resize", scheduleWorkRailLayout, { passive: true });
-    if (workSlidePrev) workSlidePrev.addEventListener("click", () => {
-      const active = Number(workSlideCurrent?.textContent || "1") - 1;
-      goToWorkSlide(active - 1);
-    });
-    if (workSlideNext) workSlideNext.addEventListener("click", () => {
-      const active = Number(workSlideCurrent?.textContent || "1") - 1;
-      goToWorkSlide(active + 1);
-    });
-    workStickyStage.addEventListener("keydown", (event) => {
-      if (event.key === "ArrowRight") {
-        event.preventDefault();
-        goToWorkSlide(Number(workSlideCurrent?.textContent || "1"));
-      } else if (event.key === "ArrowLeft") {
-        event.preventDefault();
-        goToWorkSlide(Number(workSlideCurrent?.textContent || "1") - 2);
-      }
-    });
     const railViewObserver = new MutationObserver(() => {
       if (screenshotsView.classList.contains("is-active")) scheduleWorkRailLayout();
     });
@@ -759,10 +907,20 @@
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState !== "visible") {
       visibleWorkCards.forEach(stopPreviewAutoScroll);
-    } else {
+    } else if (screenshotsView.classList.contains("is-active")) {
       visibleWorkCards.forEach(startPreviewAutoScroll);
     }
   });
+
+  const screenshotsViewObserver = new MutationObserver(() => {
+    if (screenshotsView.classList.contains("is-active")) {
+      visibleWorkCards.forEach(startPreviewAutoScroll);
+    } else {
+      visibleWorkCards.forEach(stopPreviewAutoScroll);
+    }
+    window.setTimeout(scheduleWorkRailLayout, 80);
+  });
+  screenshotsViewObserver.observe(screenshotsView, { attributes: true, attributeFilter: ["class"] });
 
   document.querySelectorAll(".site-screenshot").forEach((image) => {
     image.addEventListener("error", () => image.closest(".work-preview")?.classList.add("preview-unavailable"), { once: true });
@@ -770,6 +928,8 @@
   });
 
   setupFingerDepth();
+  setupScrollRevealMotion();
+  setupHeroParticleMerging();
 
   document.querySelectorAll(".portrait-image").forEach((image) => {
     image.addEventListener("error", () => {

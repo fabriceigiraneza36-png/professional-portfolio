@@ -22,6 +22,8 @@ The public hostname is served through a Cloudflare Worker edge proxy, which forw
 Image bytes are stored in the portfolio's dedicated Neon PostgreSQL database. Images are optimized in the browser before upload and limited to 3 MB each. The social-sharing image follows the homepage portrait.
 
 ### Website content
+The studio manages the image library and website text/contact fields. Screenshot upload, replacement and reset controls are not part of the studio; the public Screenshots gallery embeds the live Altuvera website.
+
 The studio can edit the homepage name, role, eyebrow, biography, CTA labels, location, portrait caption and footer; the full About-page biography and profile facts; public email, WhatsApp number, Instagram and Facebook URLs; the About-page destination link; .
 
 Content changes are saved to PostgreSQL and loaded by the portfolio without a deployment. Search-engine and social-preview metadata have been removed; all routes return a no-index directive.
@@ -47,9 +49,9 @@ These belong to the portfolio project and do not connect to Altuvera's productio
 
 The public interface uses natural vertical scrolling, touch-responsive portrait depth and reduced-motion support. The FI brand mark opens the private studio on a double tap. Visitor location is looked up from Cloudflare request geolocation metadata and the clock uses that visitor's timezone; IP-based city estimates can be affected by VPNs and network routing.
 
-## Live Altuvera captures
+## Live Altuvera device previews
 
-The four Altuvera page previews load from saved R2 captures first. On page visits, the Cloudflare edge Worker starts a shared Browser Run refresh when the ten-minute refresh window has elapsed, stores new JPEG captures in the existing `altuvera-public-media` R2 bucket, and the page fades them in without replacing the visible fallback. Refreshes are globally rate-limited to avoid launching a browser capture batch for every visitor.
+The Screenshots gallery embeds the live Altuvera homepage, destinations, Explore and About pages inside iPhone 18 Pro and MacBook Pro device frames. Saved R2 captures remain behind the real browser viewports as fallbacks. An origin-checked message bridge runs auto-scroll inside each embedded Altuvera document only while its device is visible, then pauses on visitor interaction. This exercises Altuvera's own scroll listeners, route transitions and scroll-to-top control. Framing is limited to the portfolio's production origins. Automatic R2 captures remain available as visual fallbacks; the screenshot upload/reset API has been removed.
 
 ## Technology
 
