@@ -847,8 +847,8 @@ function portfolioR2UploadKey(value) {
   try {
     const parsed = new URL(String(value || ""));
     if (parsed.origin !== new URL(PUBLIC_SHOTS).origin) return "";
-    const key = decodeURIComponent(parsed.pathname.replace(/^\\/+/, ""));
-    return /^portfolio\\/cms\\/uploads\\/[A-Za-z0-9_-]{16,80}\\.(?:jpg|png|webp)$/i.test(key) ? key : "";
+    const key = decodeURIComponent(parsed.pathname.replace(/^\/+/, ""));
+    return /^portfolio\/cms\/uploads\/[A-Za-z0-9_-]{16,80}\.(?:jpg|png|webp)$/i.test(key) ? key : "";
   } catch {
     return "";
   }
