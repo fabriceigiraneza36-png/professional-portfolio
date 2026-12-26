@@ -586,17 +586,9 @@ async function captureDailyContactScreenshot(env, scheduledTime = Date.now()) {
 }
 
 async function refreshDailyContactScreenshot(request, env, incoming) {
-  const origin = request.headers.get("origin");
-  const referer = request.headers.get("referer");
-  let refererOrigin = "";
-  try {
-    refererOrigin = referer ? new URL(referer).origin : "";
-  } catch {
-    refererOrigin = "";
+  if (!isSamePortfolioOrigin(request, incoming)) {
+    return jsonResponse({ error: "Origin not allowed." }, 403);
   }
-  const allowedOrigin = origin === incoming.origin ||
-    ((origin === null || origin === "null") && refererOrigin === incoming.origin);
-  if (!allowedOrigin) return jsonResponse({ error: "Origin not allowed." }, 403);
   try {
     const result = await captureDailyContactScreenshot(env, Date.now());
     return jsonResponse(result, result.state === "capturing" ? 202 : 200);
@@ -607,8 +599,7 @@ async function refreshDailyContactScreenshot(request, env, incoming) {
 }
 
 async function startWorkshotRefresh(request, env, incoming) {
-  const origin = request.headers.get("origin");
-  if (origin && origin !== incoming.origin) {
+  if (!isSamePortfolioOrigin(request, incoming)) {
     return jsonResponse({ error: "Origin not allowed." }, 403);
   }
 
@@ -814,11 +805,15 @@ async function isAdminRequest(request, env) {
 }
 
 function isSamePortfolioOrigin(request, incoming) {
+  // Vercel rewrites /api/* to this Worker while preserving the browser's
+  // original portfolio Origin. Trust only that configured site plus direct
+  // same-origin requests to this Worker host.
+  const trustedOrigins = new Set([ORIGIN, incoming.origin]);
   const origin = request.headers.get("origin");
-  if (origin) return origin === incoming.origin;
+  if (origin) return trustedOrigins.has(origin);
   const referer = request.headers.get("referer");
   try {
-    return Boolean(referer) && new URL(referer).origin === incoming.origin;
+    return Boolean(referer) && trustedOrigins.has(new URL(referer).origin);
   } catch {
     return false;
   }

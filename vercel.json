@@ -49,5 +49,11 @@
         }
       ]
     }
+  ],
+  "rewrites": [
+    {
+      "source": "/api/:path*",
+      "destination": "https://portfolio.altuverasafaris.com/api/:path*"
+    }
   ]
 }

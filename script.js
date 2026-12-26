@@ -524,12 +524,22 @@ function revealPhrase(node, phrase, lineIndex) {
     return;
   }
   const fragment = document.createDocumentFragment();
+  const lines = taglineSets[taglineIndex] || [];
+  const letterDelay = 24;
+  const lineGap = 190;
+  const previousLineDelay = lines
+    .slice(0, lineIndex)
+    .reduce((total, line) => total + Array.from(line).length * letterDelay + lineGap, 0);
   Array.from(phrase).forEach((character, index) => {
+    if (character === " ") {
+      fragment.appendChild(document.createTextNode(" "));
+      return;
+    }
     const letter = document.createElement("span");
     letter.className = "text-reveal-char";
-    letter.textContent = character === " " ? "\u00a0" : character;
+    letter.textContent = character;
     letter.setAttribute("aria-hidden", "true");
-    letter.style.animationDelay = (lineIndex * 115 + index * 21) + "ms";
+    letter.style.animationDelay = (previousLineDelay + index * letterDelay) + "ms";
     fragment.appendChild(letter);
   });
   node.appendChild(fragment);
@@ -565,7 +575,7 @@ function typewriterSequence() {
           taglineIndex = (taglineIndex + 1) % taglineSets.length;
           revealCurrentSet();
         }, 220);
-      }, 3900);
+      }, 5200);
     }, 210);
   };
   revealCurrentSet();
@@ -637,6 +647,30 @@ const editorView = $("#adminEditorView");
 const editorFields = $("#adminEditorFields");
 const adminError = $("#adminError");
 const editorMessage = $("#adminEditorMessage");
+let lastPasswordTouch = 0;
+let lastPasswordTouchToggle = 0;
+function toggleAdminPasswordVisibility() {
+  if (!passwordInput) return;
+  const reveal = passwordInput.type === "password";
+  passwordInput.type = reveal ? "text" : "password";
+  passwordInput.setAttribute("aria-label", reveal ? "Password, visible" : "Password");
+}
+passwordInput?.addEventListener("pointerup", event => {
+  if (event.pointerType !== "touch") return;
+  const now = performance.now();
+  if (now - lastPasswordTouch <= 360) {
+    lastPasswordTouch = 0;
+    lastPasswordTouchToggle = now;
+    toggleAdminPasswordVisibility();
+  } else {
+    lastPasswordTouch = now;
+  }
+});
+passwordInput?.addEventListener("dblclick", event => {
+  event.preventDefault();
+  if (performance.now() - lastPasswordTouchToggle < 500) return;
+  toggleAdminPasswordVisibility();
+});
 function showToast(message) {
   const toast = $("#toast");
   if (!toast) return;
@@ -649,7 +683,11 @@ function closeAdmin() {
   if (!overlay) return;
   overlay.classList.remove("vis");
   overlay.setAttribute("aria-hidden", "true");
-  if (passwordInput) passwordInput.value = "";
+  if (passwordInput) {
+    passwordInput.value = "";
+    passwordInput.type = "password";
+    passwordInput.setAttribute("aria-label", "Password");
+  }
   if (adminError) adminError.textContent = "";
   stopAdminLiveLocationPolling();
   if (gear) gear.focus();
@@ -711,12 +749,18 @@ $("#adminForm")?.addEventListener("submit", async event => {
       headers: { "Content-Type": "application/json", Accept: "application/json" },
       body: JSON.stringify({ password: passwordInput.value })
     });
-    const result = await response.json().catch(() => ({}));
+    const result = await response.json().catch(() => null);
+    if (!result || typeof result !== "object") {
+      showAdminLogin(`Admin service returned an invalid response (HTTP ${response.status}). Check the portfolio API connection.`);
+      return;
+    }
     if (!response.ok || result.authenticated !== true) {
-      showAdminLogin(result.error || "The password was not accepted.");
+      showAdminLogin(result.error || `Sign-in failed (HTTP ${response.status}).`);
       return;
     }
     passwordInput.value = "";
+    passwordInput.type = "password";
+    passwordInput.setAttribute("aria-label", "Password");
     await fetchCmsContent();
     showAdminEditor();
   } catch (error) {
