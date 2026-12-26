@@ -8,6 +8,7 @@ const pageExitTimers = new WeakMap();
 let toastTimer = 0;
 var adminPosts = [];
 let pendingAdminPostImage = null;
+let pendingAdminPostImageStorage = null;
 let pendingAdminPostPreviewUrl = "";
 let adminPostPreviewToken = 0;
 let adminPostPreviewTimer = 0;
@@ -258,13 +259,13 @@ async function saveAdminProfileLocation() {
       credentials: "same-origin",
       cache: "no-store",
       headers: { "Content-Type": "application/json", Accept: "application/json" },
-      body: JSON.stringify({ fields })
+      body: JSON.stringify({ fields, imageStorage: cmsImageStorage })
     });
     const result = await response.json().catch(() => ({}));
     if (!response.ok || !result.saved) {
       throw new Error(result.error || "The location could not be saved.");
     }
-    applyCmsFields(result.fields || fields);
+    applyCmsFields(result.fields || fields, result.imageStorage || cmsImageStorage);
     showAdminLocationSelection({
       lat: Number(fields["text.location.latitude"]),
       lng: Number(fields["text.location.longitude"]),
@@ -648,10 +649,14 @@ document.addEventListener("visibilitychange", () => {
 
 // Same-origin content store. Text and image URLs are loaded from R2 via the portfolio Worker.// Same-origin content store. Text and image URLs are loaded from R2 via the portfolio Worker.
 let cmsFields = {};
+let cmsImageStorage = {};
 function textKey(element) { return "text." + element.dataset.cmsText; }
 function imageKey(element) { return "image." + element.dataset.cmsImage; }
-function applyCmsFields(fields) {
+function applyCmsFields(fields, imageStorage) {
   cmsFields = Object.assign({}, fields || {});
+  if (imageStorage && typeof imageStorage === "object" && !Array.isArray(imageStorage)) {
+    cmsImageStorage = Object.assign({}, imageStorage);
+  }
   selectorAll("[data-cms-text]").forEach(element => {
     const key = textKey(element);
     if (typeof cmsFields[key] === "string") element.textContent = cmsFields[key];
@@ -679,7 +684,7 @@ async function fetchCmsContent() {
     });
     if (!response.ok) return;
     const data = await response.json();
-    applyCmsFields(data.fields || {});
+    applyCmsFields(data.fields || {}, data.imageStorage || {});
   } catch (error) {
     console.warn("Portfolio content could not be refreshed.", error);
   }
@@ -788,14 +793,14 @@ async function saveCmsContent(source = "manual") {
     const response = await fetch("/api/portfolio/content", {
       method: "POST", credentials: "same-origin", cache: "no-store",
       headers: { "Content-Type": "application/json", Accept: "application/json" },
-      body: JSON.stringify({ fields: snapshot })
+      body: JSON.stringify({ fields: snapshot, imageStorage: Object.assign({}, cmsImageStorage) })
     });
     const result = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(result.error || "Portfolio content could not be saved.");
     cmsSavedRevision = Math.max(cmsSavedRevision, saveRevision);
     if (cmsRevision === saveRevision) {
       cmsFields = Object.assign({}, result.fields || snapshot);
-      applyCmsFields(cmsFields);
+      applyCmsFields(cmsFields, result.imageStorage || cmsImageStorage);
       if (editorMessage) editorMessage.textContent = source === "auto" ? "All changes auto-saved." : "Changes saved successfully.";
       if (source === "manual") showToast("Portfolio updated.");
     } else if (editorMessage) {
@@ -834,26 +839,66 @@ function parseUploadJson(xhr, fallback) {
 }
 function uploadWithProgress(url, body, onProgress, contentType) {
   return new Promise((resolve, reject) => {
-    const xhr = new XMLHttpRequest();
-    xhr.open("POST", url, true);
-    xhr.withCredentials = true;
-    xhr.timeout = 120000;
-    xhr.setRequestHeader("Accept", "application/json");
-    if (contentType) xhr.setRequestHeader("Content-Type", contentType);
-    if (xhr.upload && typeof onProgress === "function") {
-      xhr.upload.addEventListener("progress", event => {
-        if (event.lengthComputable && event.total > 0) onProgress(Math.round(event.loaded / event.total * 100));
+    const uploadId = (window.crypto && typeof window.crypto.randomUUID === "function")
+      ? window.crypto.randomUUID()
+      : Date.now().toString(36) + "-" + Math.random().toString(36).slice(2) + "-" + Math.random().toString(36).slice(2);
+    let settled = false;
+    const send = attempt => {
+      const xhr = new XMLHttpRequest();
+      xhr.open("POST", url, true);
+      xhr.withCredentials = true;
+      xhr.timeout = 120000;
+      xhr.setRequestHeader("Accept", "application/json");
+      xhr.setRequestHeader("X-Portfolio-Upload-Id", uploadId);
+      if (contentType) xhr.setRequestHeader("Content-Type", contentType);
+      if (xhr.upload && typeof onProgress === "function") {
+        xhr.upload.addEventListener("progress", event => {
+          if (event.lengthComputable && event.total > 0) onProgress(Math.round(event.loaded / event.total * 100));
+        });
+      }
+      const retry = () => {
+        if (settled) return;
+        if (attempt < 2) {
+          window.setTimeout(() => send(attempt + 1), 350 * (attempt + 1));
+          return true;
+        }
+        return false;
+      };
+      xhr.addEventListener("load", () => {
+        if (settled) return;
+        if ([500, 502, 503, 504].includes(xhr.status) && retry()) return;
+        try {
+          const result = parseUploadJson(xhr, "Image upload failed.");
+          settled = true;
+          if (typeof onProgress === "function") onProgress(100);
+          resolve(result);
+        } catch (error) {
+          settled = true;
+          reject(error);
+        }
       });
-    }
-    xhr.addEventListener("load", () => {
-      if (typeof onProgress === "function" && xhr.status >= 200 && xhr.status < 300) onProgress(100);
-      try { resolve(parseUploadJson(xhr, "Image upload failed.")); }
-      catch (error) { reject(error); }
-    });
-    xhr.addEventListener("error", () => reject(new Error("Network error while uploading the image. Please retry.")));
-    xhr.addEventListener("timeout", () => reject(new Error("Image upload timed out. Please retry.")));
-    xhr.addEventListener("abort", () => reject(new Error("Image upload was cancelled.")));
-    try { xhr.send(body); } catch (error) { reject(error); }
+      xhr.addEventListener("error", () => {
+        if (retry()) return;
+        settled = true;
+        reject(new Error("Network error while uploading the image. Please retry."));
+      });
+      xhr.addEventListener("timeout", () => {
+        if (retry()) return;
+        settled = true;
+        reject(new Error("Image upload timed out. Please retry."));
+      });
+      xhr.addEventListener("abort", () => {
+        if (settled) return;
+        settled = true;
+        reject(new Error("Image upload was cancelled."));
+      });
+      try { xhr.send(body); } catch (error) {
+        if (retry()) return;
+        settled = true;
+        reject(error);
+      }
+    };
+    send(0);
   });
 }
 async function optimizePortfolioImage(file) {
@@ -1036,7 +1081,11 @@ function renderEditorFields() {
         urlInput.autocomplete = "off";
         urlInput.placeholder = "https://… or /assets/…";
         urlInput.value = cmsFields[key] || element.getAttribute("src") || "";
-        urlInput.addEventListener("input", () => setCmsField(key, urlInput.value.trim()));
+        urlInput.addEventListener("input", () => {
+          const nextValue = urlInput.value.trim();
+          if (cmsFields[key] !== nextValue) cmsImageStorage[key] = nextValue ? { source: "url" } : null;
+          setCmsField(key, nextValue);
+        });
         label.appendChild(urlInput);
         const upload = document.createElement("input");
         upload.type = "file";
@@ -1045,6 +1094,12 @@ function renderEditorFields() {
         upload.setAttribute("aria-label", "Upload " + title.textContent);
         upload.addEventListener("change", () => uploadImage(upload, urlInput, key));
         label.appendChild(upload);
+        label.addEventListener("paste", event => {
+          const file = extractClipboardImageFile(event);
+          if (!file) return;
+          event.preventDefault();
+          void uploadImage(upload, urlInput, key, file);
+        });
         const hint = document.createElement("small");
         hint.className = "admin-field-hint";
         hint.textContent = "Upload a JPG, PNG or WebP image, or paste a secure image URL.";
@@ -1061,8 +1116,8 @@ function renderEditorFields() {
     });
   });
 }
-async function uploadImage(fileInput, urlInput, key) {
-  const file = fileInput.files && fileInput.files[0];
+async function uploadImage(fileInput, urlInput, key, pastedFile = null) {
+  const file = pastedFile || (fileInput.files && fileInput.files[0]);
   if (!file) return;
   if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
     showToast("Choose a JPG, PNG or WebP image.");
@@ -1086,6 +1141,7 @@ async function uploadImage(fileInput, urlInput, key) {
       if (editorMessage) editorMessage.textContent = "Uploading " + file.name + " · " + percent + "%";
     });
     if (!result.url) throw new Error("Upload did not return a saved image URL.");
+    cmsImageStorage[key] = result.storage || { source: "upload", provider: result.provider || "altuvera" };
     setCmsField(key, result.url);
     urlInput.value = result.url;
     const element = selectorAll("[data-cms-image]").find(item => imageKey(item) === key);
@@ -2047,6 +2103,7 @@ function resetAdminPostForm(messageText = "") {
   if (form) form.reset();
   if ($("#adminPostId")) $("#adminPostId").value = "";
   pendingAdminPostImage = null;
+  pendingAdminPostImageStorage = null;
   window.clearTimeout(adminPostPreviewTimer);
   setAdminPostPreview("");
   if ($("#adminPostFormMessage")) {
@@ -2063,6 +2120,7 @@ function editAdminPost(postId) {
   $("#adminPostId").value = post.id;
   $("#adminPostImage").value = post.image || "";
   pendingAdminPostImage = null;
+  pendingAdminPostImageStorage = post.imageStorage || (post.image ? { source: "url" } : null);
   setAdminPostPreview(post.image || "");
   setAdminPostPublishButton(false, "SAVE PHOTO");
   $("#adminPostFormMessage").textContent = "Preview the replacement image, then save.";
@@ -2075,11 +2133,15 @@ async function uploadPostPhoto(file, onProgress) {
   form.append("image", optimized, optimized.name || "portfolio-photo");
   const data = await uploadWithProgress("/api/portfolio/media/upload", form, onProgress);
   if (!data.url) throw new Error("The upload service did not return a saved image URL.");
-  return String(data.url);
+  return {
+    url: String(data.url),
+    storage: data.storage || { source: "upload", provider: data.provider || "altuvera" }
+  };
 }
 
 $("#adminPostImage")?.addEventListener("input", event => {
   const value = event.target.value.trim();
+  pendingAdminPostImageStorage = value ? { source: "url" } : null;
   const message = $("#adminPostFormMessage");
   if (message) {
     message.textContent = "";
@@ -2110,24 +2172,61 @@ $("#adminPostImage")?.addEventListener("input", event => {
   }
 });
 
-$("#adminPostImageFile")?.addEventListener("change", event => {
-  const file = event.target.files && event.target.files[0];
-  if (!file) return;
-  if (!["image/jpeg", "image/png", "image/webp"].includes(file.type) || file.size > 5 * 1024 * 1024) {
+function extractClipboardImageFile(event) {
+  const clipboard = event && event.clipboardData;
+  if (!clipboard) return null;
+  let file = null;
+  const items = Array.from(clipboard.items || []);
+  for (const item of items) {
+    if (item && item.kind === "file" && /^image\/(jpeg|png|webp)$/i.test(item.type || "")) {
+      file = item.getAsFile();
+      if (file) break;
+    }
+  }
+  if (!file) {
+    const files = Array.from(clipboard.files || []);
+    file = files.find(item => /^image\/(jpeg|png|webp)$/i.test(item.type || "")) || null;
+  }
+  if (!file) return null;
+  if (file.name) return file;
+  const extension = file.type === "image/png" ? "png" : file.type === "image/webp" ? "webp" : "jpg";
+  try { return new File([file], "clipboard-image." + extension, { type: file.type, lastModified: Date.now() }); }
+  catch (error) { return file; }
+}
+function setPendingAdminPostImage(file, input) {
+  const message = $("#adminPostFormMessage");
+  if (!file || !["image/jpeg", "image/png", "image/webp"].includes(file.type) || file.size > 5 * 1024 * 1024) {
     pendingAdminPostImage = null;
+    pendingAdminPostImageStorage = null;
     setAdminPostPreview("");
-    $("#adminPostFormMessage").textContent = "Choose a JPG, PNG or WebP image under 5 MB.";
-    $("#adminPostFormMessage").classList.remove("is-success");
-    $("#adminPostFormMessage").classList.add("is-error");
-    event.target.value = "";
-    return;
+    if (message) {
+      message.textContent = "Choose a JPG, PNG or WebP image under 5 MB.";
+      message.classList.remove("is-success");
+      message.classList.add("is-error");
+    }
+    if (input) input.value = "";
+    return false;
   }
   pendingAdminPostImage = file;
-  $("#adminPostImage").value = "";
+  pendingAdminPostImageStorage = null;
+  if ($("#adminPostImage")) $("#adminPostImage").value = "";
   window.clearTimeout(adminPostPreviewTimer);
   setAdminPostPreview(URL.createObjectURL(file), true);
-  $("#adminPostFormMessage").textContent = "Preview ready. The image will upload when you publish.";
-  $("#adminPostFormMessage").classList.remove("is-error", "is-success");
+  if (message) {
+    message.textContent = "Preview ready. The image will upload when you publish.";
+    message.classList.remove("is-error", "is-success");
+  }
+  return true;
+}
+$("#adminPostImageFile")?.addEventListener("change", event => {
+  const file = event.target.files && event.target.files[0];
+  if (file) setPendingAdminPostImage(file, event.target);
+});
+$("#adminPostForm")?.addEventListener("paste", event => {
+  const file = extractClipboardImageFile(event);
+  if (!file) return;
+  event.preventDefault();
+  setPendingAdminPostImage(file, $("#adminPostImageFile"));
 });
 $("#adminPostReset")?.addEventListener("click", () => resetAdminPostForm());
 
@@ -2147,15 +2246,19 @@ async function handleAdminPostSubmit(event) {
 
   try {
     let image = $("#adminPostImage").value.trim();
+    let imageStorage = pendingAdminPostImageStorage || (image ? { source: "url" } : null);
     if (pendingAdminPostImage) {
       setAdminPostPublishButton(true, "PREPARING IMAGE");
       if (message) message.textContent = "Optimizing your photo for faster loading…";
       updateUploadMeter("adminPostUploadProgress", 0);
-      image = await uploadPostPhoto(pendingAdminPostImage, percent => {
+      const uploaded = await uploadPostPhoto(pendingAdminPostImage, percent => {
         setAdminPostPublishButton(true, "UPLOADING " + percent + "%");
         if (message) message.textContent = "Uploading your photo · " + percent + "%";
         updateUploadMeter("adminPostUploadProgress", percent);
       });
+      image = uploaded.url;
+      imageStorage = uploaded.storage;
+      pendingAdminPostImageStorage = imageStorage;
       setAdminPostPublishButton(true, "VERIFYING 100%");
       if (message) message.textContent = "Upload complete · 100% · Verifying saved image…";
       updateUploadMeter("adminPostUploadProgress", 100);
@@ -2181,7 +2284,7 @@ async function handleAdminPostSubmit(event) {
     const response = await fetch("/api/portfolio/posts", {
       method: "POST", credentials: "same-origin", cache: "no-store",
       headers: { "Content-Type": "application/json", Accept: "application/json" },
-      body: JSON.stringify({ id: postId, image })
+      body: JSON.stringify({ id: postId, image, imageStorage })
     });
     const data = await readPostApiResponse(response, "Photo could not be published.");
     if (!data.saved || !data.post || !data.post.id || data.post.image !== image) {

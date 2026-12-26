@@ -833,9 +833,63 @@ function adminJson(payload, status = 200, cookie = null) {
   return new Response(JSON.stringify(payload), { status, headers });
 }
 
+async function readPortfolioContentStore(env) {
+  const saved = await readJson(env.PORTFOLIO_SHOTS, PORTFOLIO_CONTENT_KEY, { fields: {}, imageStorage: {} });
+  return {
+    fields: saved && saved.fields && typeof saved.fields === "object" && !Array.isArray(saved.fields) ? saved.fields : {},
+    imageStorage: saved && saved.imageStorage && typeof saved.imageStorage === "object" && !Array.isArray(saved.imageStorage) ? saved.imageStorage : {}
+  };
+}
 async function readPortfolioFields(env) {
-  const saved = await readJson(env.PORTFOLIO_SHOTS, PORTFOLIO_CONTENT_KEY, { fields: {} });
-  return saved && saved.fields && typeof saved.fields === "object" ? saved.fields : {};
+  return (await readPortfolioContentStore(env)).fields;
+}
+function portfolioR2UploadKey(value) {
+  try {
+    const parsed = new URL(String(value || ""));
+    if (parsed.origin !== new URL(PUBLIC_SHOTS).origin) return "";
+    const key = decodeURIComponent(parsed.pathname.replace(/^\\/+/, ""));
+    return /^portfolio\\/cms\\/uploads\\/[A-Za-z0-9_-]{16,80}\\.(?:jpg|png|webp)$/i.test(key) ? key : "";
+  } catch {
+    return "";
+  }
+}
+function normalizePortfolioImageStorage(value, image) {
+  if (value && value.source === "url") return { source: "url" };
+  if (!value || value.source !== "upload") return null;
+  const provider = String(value.provider || "").trim().toLowerCase();
+  if (provider === "cloudflare") {
+    const objectKey = String(value.objectKey || "");
+    if (!objectKey || portfolioR2UploadKey(image) !== objectKey) return null;
+    return { source: "upload", provider, objectKey };
+  }
+  if (!/^[a-z0-9_-]{2,40}$/.test(provider)) return null;
+  const publicId = String(value.publicId || value.key || "").trim().slice(0, 240);
+  return { source: "upload", provider, ...(publicId ? { publicId } : {}) };
+}
+async function cleanupPortfolioUploadedImage(env, image, storage, excludePostId = "") {
+  if (storage && storage.source === "url") return { managed: false, deleted: false };
+  const key = storage && storage.provider === "cloudflare"
+    ? (portfolioR2UploadKey(image) === storage.objectKey ? storage.objectKey : "")
+    : (!storage ? portfolioR2UploadKey(image) : "");
+  if (!key) return { managed: false, deleted: false };
+  if (!env || !env.PORTFOLIO_SHOTS) throw new Error("Portfolio image storage is not configured.");
+  const matches = value => value === image || portfolioR2UploadKey(value) === key;
+  const [posts, content] = await Promise.all([
+    readPostsStore(env),
+    readPortfolioContentStore(env)
+  ]);
+  const usedByAnotherPost = posts.store.posts.some(post =>
+    post.id !== excludePostId && matches(post.image)
+  );
+  const usedByContent = Object.values(content.fields).some(matches);
+  if (usedByAnotherPost || usedByContent) {
+    return { managed: true, deleted: false, inUse: true };
+  }
+  await env.PORTFOLIO_SHOTS.delete(key);
+  if (await env.PORTFOLIO_SHOTS.head(key)) {
+    throw new Error("Cloudflare did not confirm permanent deletion of the uploaded image.");
+  }
+  return { managed: true, deleted: true, objectKey: key };
 }
 
 function validCmsImageUrl(value) {
@@ -866,7 +920,8 @@ function sanitizePortfolioFields(input) {
 
 async function portfolioContentRoute(request, env, incoming) {
   if (request.method === "GET") {
-    return adminJson({ fields: await readPortfolioFields(env) });
+    const saved = await readPortfolioContentStore(env);
+    return adminJson({ fields: saved.fields, imageStorage: saved.imageStorage });
   }
   if (request.method !== "POST") return adminJson({ error: "Method not allowed." }, 405);
   if (!isSamePortfolioOrigin(request, incoming)) return adminJson({ error: "Origin not allowed." }, 403);
@@ -879,11 +934,48 @@ async function portfolioContentRoute(request, env, incoming) {
   }
   const fields = sanitizePortfolioFields(body && body.fields);
   if (!fields) return adminJson({ error: "Content fields must be an object." }, 400);
+  const previous = await readPortfolioContentStore(env);
+  const suppliedStorage = body && body.imageStorage && typeof body.imageStorage === "object" && !Array.isArray(body.imageStorage)
+    ? body.imageStorage : {};
+  const imageStorage = {};
+  for (const [key, image] of Object.entries(fields)) {
+    if (!key.startsWith("image.") || !image) continue;
+    const supplied = Object.prototype.hasOwnProperty.call(suppliedStorage, key)
+      ? normalizePortfolioImageStorage(suppliedStorage[key], image)
+      : null;
+    if (supplied) imageStorage[key] = supplied;
+    else if (previous.fields[key] === image && previous.imageStorage[key]) {
+      imageStorage[key] = normalizePortfolioImageStorage(previous.imageStorage[key], image) || { source: "url" };
+    } else {
+      const legacyKey = portfolioR2UploadKey(image);
+      imageStorage[key] = legacyKey
+        ? { source: "upload", provider: "cloudflare", objectKey: legacyKey }
+        : { source: "url" };
+    }
+  }
+  const removedImages = [];
+  for (const [key, oldImage] of Object.entries(previous.fields)) {
+    if (!key.startsWith("image.") || !oldImage || fields[key] === oldImage) continue;
+    removedImages.push({ image: oldImage, storage: previous.imageStorage[key] || null });
+  }
+  const updatedAt = new Date().toISOString();
   await writeJson(env.PORTFOLIO_SHOTS, PORTFOLIO_CONTENT_KEY, {
     fields,
-    updatedAt: new Date().toISOString()
+    imageStorage,
+    updatedAt
   });
-  return adminJson({ saved: true, fields, updatedAt: new Date().toISOString() });
+  let deletedImages = 0;
+  let cleanupPending = 0;
+  for (const oldImage of removedImages) {
+    try {
+      const result = await cleanupPortfolioUploadedImage(env, oldImage.image, oldImage.storage);
+      if (result.deleted) deletedImages += 1;
+    } catch (error) {
+      cleanupPending += 1;
+      console.error("Portfolio image cleanup failed:", error);
+    }
+  }
+  return adminJson({ saved: true, fields, imageStorage, deletedImages, cleanupPending, updatedAt });
 }
 
 async function portfolioAdminRoute(request, env, incoming) {
@@ -941,7 +1033,11 @@ async function uploadPortfolioImageToAltuveraFallback(env, bytes, contentType, f
   let parsedUrl;
   try { parsedUrl = new URL(url); } catch { throw new Error("Altuvera did not return a valid public image URL."); }
   if (parsedUrl.protocol !== "https:" || parsedUrl.username || parsedUrl.password) throw new Error("Altuvera returned a non-secure image URL.");
-  return url;
+  return {
+    url,
+    provider: String(result.provider || result.data?.provider || "managed").toLowerCase(),
+    publicId: String(result.publicId || result.data?.publicId || result.data?.storageKey || "").trim() || null
+  };
 }
 
 async function portfolioMediaUploadRoute(request, env, incoming) {
@@ -980,20 +1076,35 @@ async function portfolioMediaUploadRoute(request, env, incoming) {
   if (!isJpeg && !isPng && !isWebp) return adminJson({ error: "The file contents do not match a supported image type." }, 400);
 
   const extension = contentType === "image/jpeg" ? "jpg" : contentType === "image/png" ? "png" : "webp";
-  const objectKey = "portfolio/cms/uploads/" + crypto.randomUUID() + "." + extension;
+  const requestedUploadId = String(request.headers.get("x-portfolio-upload-id") || "").trim();
+  const uploadId = /^[A-Za-z0-9_-]{16,80}$/.test(requestedUploadId) ? requestedUploadId : crypto.randomUUID();
+  const objectKey = "portfolio/cms/uploads/" + uploadId + "." + extension;
   let cloudflareError = "";
   try {
     await env.PORTFOLIO_SHOTS.put(objectKey, bytes, { httpMetadata: { contentType, cacheControl: "public, max-age=31536000, immutable" } });
     const verified = await env.PORTFOLIO_SHOTS.head(objectKey);
     if (!verified || verified.size !== bytes.byteLength) throw new Error("Cloudflare could not verify the stored image.");
-    return adminJson({ uploaded: true, url: PUBLIC_SHOTS + "/" + objectKey, provider: "cloudflare", fallback: false }, 201);
+    return adminJson({
+      uploaded: true,
+      url: PUBLIC_SHOTS + "/" + objectKey,
+      provider: "cloudflare",
+      fallback: false,
+      storage: { source: "upload", provider: "cloudflare", objectKey }
+    }, 201);
   } catch (error) {
     cloudflareError = String(error && error.message || "Cloudflare image storage failed.").slice(0, 220);
     try { await env.PORTFOLIO_SHOTS?.delete?.(objectKey); } catch {}
   }
   try {
-    const fallbackUrl = await uploadPortfolioImageToAltuveraFallback(env, bytes, contentType, fileName);
-    return adminJson({ uploaded: true, url: fallbackUrl, provider: "altuvera", fallback: true, primaryError: cloudflareError }, 201);
+    const fallback = await uploadPortfolioImageToAltuveraFallback(env, bytes, contentType, fileName);
+    return adminJson({
+      uploaded: true,
+      url: fallback.url,
+      provider: fallback.provider,
+      fallback: true,
+      storage: { source: "upload", provider: fallback.provider, ...(fallback.publicId ? { publicId: fallback.publicId } : {}) },
+      primaryError: cloudflareError
+    }, 201);
   } catch (fallbackError) {
     const backupError = String(fallbackError && fallbackError.message || "Altuvera backup upload failed.").slice(0, 220);
     return adminJson({ error: "Cloudflare storage failed and the Altuvera backup could not complete: " + backupError, code: "ALL_UPLOAD_PROVIDERS_FAILED", primaryError: cloudflareError }, 502);
@@ -1017,6 +1128,10 @@ function normalizePostsStore(value) {
     post.likedBy = Array.isArray(post.likedBy) ? post.likedBy.slice(-POST_VISITOR_LIMIT) : [];
     post.viewedBy = Array.isArray(post.viewedBy) ? post.viewedBy.slice(-POST_VISITOR_LIMIT) : [];
     post.comments = Array.isArray(post.comments) ? post.comments.slice(-POST_COMMENT_LIMIT) : [];
+    post.imageStorage = normalizePortfolioImageStorage(post.imageStorage, post.image) ||
+      (portfolioR2UploadKey(post.image)
+        ? { source: "upload", provider: "cloudflare", objectKey: portfolioR2UploadKey(post.image) }
+        : { source: "url" });
     delete post.title;
     delete post.caption;
     delete post.location;
@@ -1081,6 +1196,7 @@ function toPublicPost(post, viewerHash) {
   return {
     id: post.id,
     image: post.image,
+    imageStorage: post.imageStorage || { source: "url" },
     alt: "Photo shared by Fabrice IGIRANEZA",
     createdAt: post.createdAt,
     updatedAt: post.updatedAt,
@@ -1123,12 +1239,21 @@ async function portfolioPostsRoute(request, env, incoming) {
     if (!(await isAdminRequest(request, env))) return adminJson({ error: "Admin session expired. Sign in again." }, 401);
     if (request.method === "DELETE") {
       try {
-        const store = await mutatePostsStore(env, current => {
-          current.posts = current.posts.filter(post => post.id !== postId);
+        const current = await readPostsStore(env);
+        const target = current.store.posts.find(post => post.id === postId);
+        if (!target) return adminJson({ error: "Post not found.", code: "POST_NOT_FOUND" }, 404);
+        const cleanup = await cleanupPortfolioUploadedImage(env, target.image, target.imageStorage, postId);
+        await mutatePostsStore(env, store => {
+          store.posts = store.posts.filter(post => post.id !== postId);
           return true;
         });
         const latest = await readPostsStore(env);
-        return adminJson({ deleted: true, posts: sortedPublicPosts(latest.store, "") });
+        return adminJson({
+          deleted: true,
+          imageDeleted: Boolean(cleanup.deleted),
+          imageRetainedInUse: Boolean(cleanup.inUse),
+          posts: sortedPublicPosts(latest.store, "")
+        });
       } catch (error) {
         return adminJson({ error: postsStorageError(error), code: "POST_DELETE_FAILED" }, postsStorageStatus(error));
       }
@@ -1139,11 +1264,19 @@ async function portfolioPostsRoute(request, env, incoming) {
     const id = String(body && body.id || "");
     if (!validCmsImageUrl(image)) return adminJson({ error: "Choose a valid HTTPS image or upload a photo." }, 400);
     let savedPost;
+    let replacedImage = null;
     try {
       await mutatePostsStore(env, current => {
         const existing = id ? current.posts.find(post => post.id === id) : null;
         if (id && !existing) throw new Error("Post not found.");
         if (existing) {
+          if (existing.image !== image) {
+            replacedImage = { image: existing.image, storage: existing.imageStorage || null };
+            existing.imageStorage = normalizePortfolioImageStorage(body && body.imageStorage, image) || { source: "url" };
+          } else {
+            existing.imageStorage = normalizePortfolioImageStorage(body && body.imageStorage, image) ||
+              existing.imageStorage || { source: "url" };
+          }
           delete existing.title;
           delete existing.caption;
           delete existing.location;
@@ -1156,6 +1289,7 @@ async function portfolioPostsRoute(request, env, incoming) {
           savedPost = {
             id: crypto.randomUUID(),
             image,
+            imageStorage: normalizePortfolioImageStorage(body && body.imageStorage, image) || { source: "url" },
             alt: "Photo shared by Fabrice IGIRANEZA",
             createdAt: now,
             updatedAt: now,
@@ -1172,10 +1306,20 @@ async function portfolioPostsRoute(request, env, incoming) {
       if (!persistedPost || persistedPost.image !== image) {
         throw new Error("The saved post could not be verified in storage. Please retry.");
       }
+      let cleanupPending = false;
+      if (replacedImage && replacedImage.image) {
+        try {
+          await cleanupPortfolioUploadedImage(env, replacedImage.image, replacedImage.storage, id);
+        } catch (cleanupError) {
+          cleanupPending = true;
+          console.error("Replaced portfolio post image cleanup failed:", cleanupError);
+        }
+      }
       return adminJson({
         saved: true,
         post: toPublicPost(persistedPost, ""),
         posts: sortedPublicPosts(latest.store, ""),
+        cleanupPending,
         verifiedAt: new Date().toISOString()
       });
     } catch (error) {
@@ -1257,7 +1401,13 @@ export default {
     }
 
     if (incoming.pathname === "/api/portfolio/media/upload") {
-      return portfolioMediaUploadRoute(request, env, incoming);
+      try {
+        return await portfolioMediaUploadRoute(request, env, incoming);
+      } catch (error) {
+        console.error("Portfolio image upload failed:", error);
+        const detail = String(error && error.message || "Image upload storage failed.").slice(0, 220);
+        return adminJson({ error: "Image upload failed: " + detail, code: "MEDIA_UPLOAD_FAILED" }, 502);
+      }
     }
 
     if (incoming.pathname.startsWith("/api/portfolio/posts")) {
