@@ -741,6 +741,230 @@ async function startWorkshotRefresh(request, env, incoming) {
 }
 
 const PORTFOLIO_CONTENT_KEY = "portfolio/cms/site-content.json";
+
+const PORTFOLIO_LOCATION_KEY = "portfolio/location/tracker.json";
+const LOCATION_PAIRING_TTL_MS = 10 * 60 * 1000;
+
+function emptyLocationTracker() {
+  return {
+    tracking: { enabled: false, source: null, startedAt: null, stoppedAt: null },
+    latest: null,
+    device: { tokenHash: null, label: null, pairedAt: null, lastSeenAt: null },
+    pairing: null,
+    updatedAt: null
+  };
+}
+
+async function readLocationTracker(env) {
+  const saved = await readJson(env.PORTFOLIO_SHOTS, PORTFOLIO_LOCATION_KEY, emptyLocationTracker());
+  const fallback = emptyLocationTracker();
+  return {
+    tracking: Object.assign({}, fallback.tracking, saved && saved.tracking || {}),
+    latest: saved && saved.latest && typeof saved.latest === "object" ? saved.latest : null,
+    device: Object.assign({}, fallback.device, saved && saved.device || {}),
+    pairing: saved && saved.pairing && typeof saved.pairing === "object" ? saved.pairing : null,
+    updatedAt: saved && saved.updatedAt || null
+  };
+}
+
+async function hashLocationSecret(value) {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(String(value || "")));
+  return Array.from(new Uint8Array(digest)).map((byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
+function randomLocationSecret(byteCount = 32) {
+  const bytes = new Uint8Array(byteCount);
+  crypto.getRandomValues(bytes);
+  return Array.from(bytes).map((byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
+function publicLocationTrackerState(state) {
+  return {
+    tracking: state.tracking,
+    latest: state.latest,
+    device: {
+      paired: Boolean(state.device && state.device.tokenHash),
+      label: state.device && state.device.label || null,
+      pairedAt: state.device && state.device.pairedAt || null,
+      lastSeenAt: state.device && state.device.lastSeenAt || null
+    },
+    updatedAt: state.updatedAt
+  };
+}
+
+function sanitizeLocationUpdate(body, source, deviceLabel) {
+  const latitude = Number(body && (body.latitude ?? body.lat));
+  const longitude = Number(body && (body.longitude ?? body.lng));
+  if (!Number.isFinite(latitude) || latitude < -90 || latitude > 90 ||
+      !Number.isFinite(longitude) || longitude < -180 || longitude > 180) return null;
+  const accuracy = Number(body && body.accuracy);
+  const altitude = Number(body && body.altitude);
+  const speed = Number(body && body.speed);
+  const heading = Number(body && body.heading);
+  return {
+    latitude: Number(latitude.toFixed(6)),
+    longitude: Number(longitude.toFixed(6)),
+    accuracy: Number.isFinite(accuracy) && accuracy >= 0 ? Math.min(accuracy, 100000) : null,
+    altitude: Number.isFinite(altitude) ? altitude : null,
+    speed: Number.isFinite(speed) && speed >= 0 ? speed : null,
+    heading: Number.isFinite(heading) && heading >= 0 ? heading : null,
+    source,
+    deviceLabel: String(deviceLabel || "").slice(0, 80) || (source === "native" ? "Android companion" : "Portfolio browser"),
+    receivedAt: new Date().toISOString()
+  };
+}
+
+async function portfolioLocationAdminRoute(request, env, incoming) {
+  if (request.method === "GET") {
+    if (!(await isAdminRequest(request, env))) {
+      return adminJson({ error: "Admin session expired. Sign in again." }, 401);
+    }
+    const state = await readLocationTracker(env);
+    return adminJson(publicLocationTrackerState(state));
+  }
+  if (request.method !== "POST") return adminJson({ error: "Method not allowed." }, 405);
+  if (!isSamePortfolioOrigin(request, incoming)) return adminJson({ error: "Origin not allowed." }, 403);
+  if (!(await isAdminRequest(request, env))) {
+    return adminJson({ error: "Admin session expired. Sign in again." }, 401);
+  }
+
+  let body;
+  try {
+    body = await request.json();
+  } catch {
+    return adminJson({ error: "Invalid location-tracking request." }, 400);
+  }
+  const action = String(body && body.action || "");
+  const state = await readLocationTracker(env);
+  const now = new Date().toISOString();
+
+  if (action === "start-browser") {
+    if (state.tracking.enabled && state.tracking.source === "native") {
+      return adminJson({ error: "The Android companion is already tracking this device." }, 409);
+    }
+    state.tracking = { enabled: true, source: "browser", startedAt: now, stoppedAt: null };
+  } else if (action === "update-browser") {
+    if (!state.tracking.enabled || state.tracking.source !== "browser") {
+      return adminJson({ error: "Browser location tracking is not active." }, 409);
+    }
+    const location = sanitizeLocationUpdate(body, "browser", "Portfolio browser");
+    if (!location) return adminJson({ error: "A valid latitude and longitude are required." }, 400);
+    state.latest = location;
+  } else if (action === "stop") {
+    state.tracking = Object.assign({}, state.tracking, { enabled: false, stoppedAt: now });
+  } else if (action === "pair-device") {
+    const pairingCode = String(Number.parseInt(randomLocationSecret(4), 16) % 100000000).padStart(8, "0");
+    state.pairing = {
+      codeHash: await hashLocationSecret(pairingCode),
+      expiresAt: new Date(Date.now() + LOCATION_PAIRING_TTL_MS).toISOString(),
+      attempts: 0
+    };
+    state.updatedAt = now;
+    await writeJson(env.PORTFOLIO_SHOTS, PORTFOLIO_LOCATION_KEY, state);
+    return adminJson({ pairingCode, expiresAt: state.pairing.expiresAt });
+  } else if (action === "revoke-device") {
+    state.device = { tokenHash: null, label: null, pairedAt: null, lastSeenAt: null };
+    state.pairing = null;
+    if (state.tracking.source === "native") {
+      state.tracking = Object.assign({}, state.tracking, { enabled: false, stoppedAt: now });
+    }
+  } else {
+    return adminJson({ error: "Unknown location-tracking action." }, 400);
+  }
+
+  state.updatedAt = now;
+  await writeJson(env.PORTFOLIO_SHOTS, PORTFOLIO_LOCATION_KEY, state);
+  return adminJson({ saved: true, ...publicLocationTrackerState(state) });
+}
+
+async function portfolioLocationClaimRoute(request, env) {
+  if (request.method !== "POST") return adminJson({ error: "Method not allowed." }, 405);
+  let body;
+  try {
+    body = await request.json();
+  } catch {
+    return adminJson({ error: "Invalid pairing request." }, 400);
+  }
+  const code = String(body && body.code || "").replace(/\s+/g, "");
+  const deviceLabel = String(body && body.deviceLabel || "Android companion").trim().slice(0, 80);
+  if (!/^\d{8}$/.test(code)) return adminJson({ error: "Enter the eight-digit pairing code." }, 400);
+
+  const state = await readLocationTracker(env);
+  if (!state.pairing || !state.pairing.expiresAt ||
+      Date.parse(state.pairing.expiresAt) <= Date.now()) {
+    state.pairing = null;
+    await writeJson(env.PORTFOLIO_SHOTS, PORTFOLIO_LOCATION_KEY, state);
+    return adminJson({ error: "This pairing code has expired. Generate a new code in the admin panel." }, 410);
+  }
+  const suppliedHash = await hashLocationSecret(code);
+  if (!safeEqual(suppliedHash, String(state.pairing.codeHash || ""))) {
+    state.pairing.attempts = Number(state.pairing.attempts || 0) + 1;
+    if (state.pairing.attempts >= 8) state.pairing = null;
+    await writeJson(env.PORTFOLIO_SHOTS, PORTFOLIO_LOCATION_KEY, state);
+    return adminJson({ error: "Pairing code is incorrect or has expired." }, 401);
+  }
+
+  const token = randomLocationSecret(32);
+  const now = new Date().toISOString();
+  state.device = {
+    tokenHash: await hashLocationSecret(token),
+    label: deviceLabel || "Android companion",
+    pairedAt: now,
+    lastSeenAt: null
+  };
+  state.pairing = null;
+  state.updatedAt = now;
+  await writeJson(env.PORTFOLIO_SHOTS, PORTFOLIO_LOCATION_KEY, state);
+  return adminJson({ paired: true, token, deviceLabel: state.device.label });
+}
+
+async function portfolioLocationDeviceRoute(request, env) {
+  if (request.method !== "POST") return adminJson({ error: "Method not allowed." }, 405);
+  const authorization = request.headers.get("authorization") || "";
+  const token = authorization.replace(/^Bearer\s+/i, "").trim();
+  if (!token) return adminJson({ error: "This companion device is not paired." }, 401);
+
+  const state = await readLocationTracker(env);
+  const tokenHash = await hashLocationSecret(token);
+  if (!state.device || !state.device.tokenHash ||
+      !safeEqual(tokenHash, String(state.device.tokenHash))) {
+    return adminJson({ error: "The companion pairing is no longer valid. Pair this device again." }, 401);
+  }
+
+  let body;
+  try {
+    body = await request.json();
+  } catch {
+    return adminJson({ error: "Invalid device location update." }, 400);
+  }
+  const action = String(body && body.action || "");
+  const now = new Date().toISOString();
+
+  if (action === "start") {
+    state.tracking = { enabled: true, source: "native", startedAt: now, stoppedAt: null };
+    state.device.lastSeenAt = now;
+  } else if (action === "update") {
+    if (!state.tracking.enabled || state.tracking.source !== "native") {
+      return adminJson({ error: "Location tracking was stopped from the admin dashboard." }, 409);
+    }
+    const location = sanitizeLocationUpdate(body, "native", state.device.label);
+    if (!location) return adminJson({ error: "A valid latitude and longitude are required." }, 400);
+    state.latest = location;
+    state.device.lastSeenAt = now;
+  } else if (action === "stop") {
+    if (state.tracking.source === "native") {
+      state.tracking = Object.assign({}, state.tracking, { enabled: false, stoppedAt: now });
+    }
+    state.device.lastSeenAt = now;
+  } else {
+    return adminJson({ error: "Unknown companion-device action." }, 400);
+  }
+
+  state.updatedAt = now;
+  await writeJson(env.PORTFOLIO_SHOTS, PORTFOLIO_LOCATION_KEY, state);
+  return adminJson({ saved: true, ...publicLocationTrackerState(state) });
+}
+
 const ADMIN_COOKIE = "portfolio_admin";
 const ADMIN_SESSION_SECONDS = 8 * 60 * 60;
 const CMS_IMAGE_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
@@ -1211,6 +1435,19 @@ export default {
         incoming.pathname === "/api/portfolio/admin/session" ||
         incoming.pathname === "/api/portfolio/admin/logout") {
       return portfolioAdminRoute(request, env, incoming);
+    }
+
+
+    if (incoming.pathname === "/api/portfolio/location" ||
+        incoming.pathname === "/api/portfolio/location/pair" ||
+        incoming.pathname === "/api/portfolio/location/revoke") {
+      return portfolioLocationAdminRoute(request, env, incoming);
+    }
+    if (incoming.pathname === "/api/portfolio/location/claim") {
+      return portfolioLocationClaimRoute(request, env);
+    }
+    if (incoming.pathname === "/api/portfolio/location/device") {
+      return portfolioLocationDeviceRoute(request, env);
     }
 
     if (incoming.pathname === "/api/portfolio/content") {
