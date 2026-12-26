@@ -1130,6 +1130,25 @@ const postNumberTimers = new WeakMap();
 let postDetailModal = null;
 let activePostDetailId = "";
 let postDetailReturnFocus = null;
+let postDetailImageTimer = 0;
+const postCardImageTimers = new WeakMap();
+let postImageWarmObserver = null;
+const POST_IMAGE_TIMEOUT_MS = 12000;
+
+function failPostCardImage(card, image) {
+  if (!card || card.dataset.imageReady === "true" || card.dataset.imageFailed === "true") return;
+  card.dataset.imageFailed = "true";
+  const timer = postCardImageTimers.get(card);
+  if (timer) window.clearTimeout(timer);
+  postCardImageTimers.delete(card);
+  const media = card.querySelector(".post-media");
+  if (media) {
+    media.classList.remove("is-loading", "is-loaded");
+    media.classList.add("is-error");
+    media.setAttribute("aria-label", "Photo unavailable. Open to retry.");
+  }
+  if (image) image.alt = "Photo unavailable";
+}
 
 function getVisitorIdentity() {
   if (visitorIdentityCache) return visitorIdentityCache;
@@ -1178,12 +1197,17 @@ function makePostAction(iconClass, label, action, count, liked) {
   value.dataset.stat = action === "like" ? "likes" : action === "comment" ? "comments" : "views";
   value.dataset.count = "0";
   button.appendChild(value);
+  const metricLabel = action === "like" ? "Likes" : action === "comment" ? "Comments" : "";
+  if (metricLabel) button.appendChild(makePostNode("span", "post-stat-label", metricLabel));
   return button;
 }
 function markPostCardImageReady(card, image) {
   if (!card || !image || card.dataset.imageReady === "true" ||
       !image.naturalWidth || !image.naturalHeight) return;
   card.dataset.imageReady = "true";
+  const timer = postCardImageTimers.get(card);
+  if (timer) window.clearTimeout(timer);
+  postCardImageTimers.delete(card);
   const media = card.querySelector(".post-media");
   if (media) {
     media.classList.remove("is-loading", "is-error");
@@ -1196,6 +1220,7 @@ function makePostCard(post, index = 0) {
   const card = makePostNode("article", "post-card");
   card.dataset.postId = post.id;
   card.dataset.imageReady = "false";
+  card.dataset.imageFailed = "false";
   card.dataset.inView = "false";
 
   const media = makePostNode("button", "post-media is-loading");
@@ -1204,29 +1229,47 @@ function makePostCard(post, index = 0) {
   media.setAttribute("aria-label", "Open photo");
   const image = document.createElement("img");
   image.alt = "Photo shared by Fabrice IGIRANEZA";
-  image.loading = index < 3 ? "eager" : "lazy";
+  image.loading = index < 2 ? "eager" : "lazy";
   image.decoding = "async";
-  image.fetchPriority = index === 0 ? "high" : index < 3 ? "auto" : "low";
-  image.addEventListener("load", async () => {
-    try {
-      if (typeof image.decode === "function") await image.decode();
-    } catch (error) {
-      // Keep a naturally sized image if decode() is unavailable.
-    }
+  image.fetchPriority = index === 0 ? "high" : index < 2 ? "auto" : "low";
+  image.addEventListener("load", () => {
+    // A successful load is enough to reveal the image; decoding must never block the UI.
     markPostCardImageReady(card, image);
+    if (typeof image.decode === "function") image.decode().catch(() => {});
   }, { once: true });
-  image.addEventListener("error", () => {
-    media.classList.remove("is-loading", "is-loaded");
-    media.classList.add("is-error");
-  }, { once: true });
-  image.src = post.image;
-  if (image.complete) {
-    if (image.naturalWidth > 0) markPostCardImageReady(card, image);
-    else media.classList.remove("is-loading");
-  }
+  image.addEventListener("error", () => failPostCardImage(card, image), { once: true });
+
   media.appendChild(image);
   card.appendChild(media);
+  const timeout = window.setTimeout(() => failPostCardImage(card, image), POST_IMAGE_TIMEOUT_MS);
+  postCardImageTimers.set(card, timeout);
+  image.src = String(post.image || "");
+
+  if (!post.image) {
+    failPostCardImage(card, image);
+  } else if (image.complete) {
+    if (image.naturalWidth > 0) markPostCardImageReady(card, image);
+    else failPostCardImage(card, image);
+  }
   return card;
+}
+
+function observePostImageWarmup() {
+  if (!postsFeed || !("IntersectionObserver" in window)) return;
+  if (!postImageWarmObserver) {
+    postImageWarmObserver = new IntersectionObserver(entries => {
+      entries.forEach(entry => {
+        if (!entry.isIntersecting) return;
+        const image = entry.target.querySelector("img");
+        if (image && image.loading === "lazy") {
+          image.loading = "eager";
+          image.fetchPriority = "low";
+        }
+        postImageWarmObserver.unobserve(entry.target);
+      });
+    }, { rootMargin: "620px 0px" });
+  }
+  selectorAll(".post-card", postsFeed).forEach(card => postImageWarmObserver.observe(card));
 }
 function ensurePostDetailModal() {
   if (postDetailModal) return postDetailModal;
@@ -1253,12 +1296,25 @@ function ensurePostDetailModal() {
 
   const side = makePostNode("div", "post-detail-side");
   const top = makePostNode("div", "post-detail-top");
+  const author = makePostNode("div", "post-detail-author");
+  const avatar = document.createElement("img");
+  avatar.src = "/assets/fabrice.jpg";
+  avatar.alt = "";
+  avatar.loading = "eager";
+  const authorCopy = makePostNode("div", "post-detail-author-copy");
+  authorCopy.append(
+    makePostNode("strong", "", "Fabrice IGIRANEZA"),
+    makePostNode("span", "", "PHOTO · FULL DETAILS")
+  );
+  author.append(avatar, authorCopy);
   const close = makePostNode("button", "post-detail-close");
   close.type = "button";
   close.dataset.postDetailClose = "true";
   close.setAttribute("aria-label", "Close photo details");
   close.innerHTML = '<i class="fa-solid fa-xmark" aria-hidden="true"></i>';
-  top.appendChild(close);
+  top.append(author, close);
+  const dateLine = makePostNode("p", "post-detail-date", "Shared photo");
+  dateLine.dataset.postDate = "true";
 
   const actions = makePostNode("div", "post-actions post-detail-actions");
   actions.append(
@@ -1271,7 +1327,7 @@ function ensurePostDetailModal() {
   const viewCount = makePostNode("span", "", "0");
   viewCount.dataset.stat = "views";
   viewCount.dataset.count = "0";
-  views.append(eye, viewCount);
+  views.append(eye, viewCount, makePostNode("span", "post-stat-label", "Views"));
   actions.appendChild(views);
 
   const comments = makePostNode("div", "post-comments post-detail-comments");
@@ -1302,7 +1358,7 @@ function ensurePostDetailModal() {
   send.innerHTML = '<i class="fa-solid fa-arrow-up" aria-hidden="true"></i>';
   form.append(name, input, send);
 
-  side.append(top, actions, comments, form);
+  side.append(top, dateLine, actions, comments, form);
   panel.append(media, side);
   modal.append(backdrop, panel);
   document.body.appendChild(modal);
@@ -1352,6 +1408,7 @@ function openPostDetail(post, trigger) {
   activePostDetailId = currentPost.id;
   modal.dataset.postId = currentPost.id;
   postDetailReturnFocus = trigger || document.activeElement;
+  window.clearTimeout(postDetailImageTimer);
   const image = modal.querySelector(".post-detail-image");
   const media = modal.querySelector(".post-detail-media");
   image.onload = null;
@@ -1366,35 +1423,43 @@ function openPostDetail(post, trigger) {
   media.setAttribute("aria-busy", "true");
   modal._postSnapshot = { comments: -1 };
   resetPostDetailCounters(modal);
+  const dateLine = modal.querySelector("[data-post-date]");
+  const dateValue = currentPost.createdAt || currentPost.created_at || currentPost.publishedAt || currentPost.published_at;
+  if (dateLine) dateLine.textContent = dateValue ? "Shared " + postDate(dateValue) : "A photo shared by Fabrice";
   modal.hidden = false;
   document.body.classList.add("post-detail-open");
 
   let settled = false;
-  const markLoaded = async () => {
+  const markLoaded = () => {
     if (settled) return;
     settled = true;
-    try {
-      if (typeof image.decode === "function") await image.decode();
-    } catch (error) {
-      // Retain the image if the browser already reports its dimensions.
+    window.clearTimeout(postDetailImageTimer);
+    if (!image.naturalWidth || !image.naturalHeight) {
+      markFailed();
+      return;
     }
     if (activePostDetailId !== currentPost.id || modal.hidden) return;
     media.classList.remove("is-loading", "is-error");
     media.classList.add("is-loaded");
     media.setAttribute("aria-busy", "false");
+    if (typeof image.decode === "function") image.decode().catch(() => {});
     const latestPost = portfolioPosts.find(item => item.id === currentPost.id) || currentPost;
     updatePostCard(null, latestPost, true);
   };
   const markFailed = () => {
     if (settled) return;
     settled = true;
+    window.clearTimeout(postDetailImageTimer);
     media.classList.remove("is-loading", "is-loaded");
     media.classList.add("is-error");
     media.setAttribute("aria-busy", "false");
   };
   image.addEventListener("load", markLoaded, { once: true });
   image.addEventListener("error", markFailed, { once: true });
+  postDetailImageTimer = window.setTimeout(markFailed, POST_IMAGE_TIMEOUT_MS);
   image.src = currentPost.image;
+  updatePostCard(null, currentPost, false);
+  recordPostViewOnce(currentPost.id);
   if (image.complete) {
     if (image.naturalWidth > 0) markLoaded();
     else markFailed();
@@ -1407,6 +1472,7 @@ function openPostDetail(post, trigger) {
 }
 function closePostDetail() {
   if (!postDetailModal || postDetailModal.hidden) return;
+  window.clearTimeout(postDetailImageTimer);
   postDetailModal.hidden = true;
   activePostDetailId = "";
   document.body.classList.remove("post-detail-open");
@@ -1417,21 +1483,19 @@ function closePostDetail() {
 }
 function renderPostComments(container, comments) {
   container.replaceChildren();
-  if (!comments.length) {
+  const allComments = Array.isArray(comments) ? comments : [];
+  if (!allComments.length) {
     container.appendChild(makePostNode("p", "post-no-comments", "Be the first to comment."));
     return;
   }
-  const recent = comments.slice(-2);
-  recent.forEach(comment => {
+  allComments.forEach(comment => {
     const item = makePostNode("p", "post-comment");
     item.appendChild(makePostNode("strong", "", comment.name || "Visitor"));
     item.appendChild(document.createTextNode(" " + (comment.text || "")));
+    const timestamp = comment.createdAt || comment.created_at || comment.timestamp;
+    if (timestamp) item.appendChild(makePostNode("time", "post-comment-date", postDate(timestamp)));
     container.appendChild(item);
   });
-  if (comments.length > 2) {
-    const more = makePostNode("span", "post-more-comments", (comments.length - 2) + " earlier comments ·");
-    container.prepend(more);
-  }
 }
 function animatePostNumber(element, target, animate) {
   const value = Math.max(0, Math.floor(Number(target) || 0));
@@ -1488,10 +1552,9 @@ function animatePostNumber(element, target, animate) {
   step();
 }
 function updatePostCard(card, post, animate) {
-  const detailMedia = postDetailModal && postDetailModal.querySelector(".post-detail-media");
-  if (!postDetailModal || postDetailModal.hidden || activePostDetailId !== post.id ||
-      !detailMedia || !detailMedia.classList.contains("is-loaded")) return;
-  const values = { likes: post.likes, comments: (post.comments || []).length, views: post.views };
+  if (!postDetailModal || postDetailModal.hidden || activePostDetailId !== post.id) return;
+  const comments = Array.isArray(post.comments) ? post.comments : [];
+  const values = { likes: post.likes, comments: comments.length, views: post.views };
   Object.keys(values).forEach(key => {
     const node = postDetailModal.querySelector('[data-stat="' + key + '"]');
     if (node) animatePostNumber(node, values[key], animate);
@@ -1507,11 +1570,20 @@ function updatePostCard(card, post, animate) {
     }
   }
   const commentList = postDetailModal.querySelector("[data-comment-list]");
-  if (commentList && postDetailModal._postSnapshot?.comments !== (post.comments || []).length) {
-    renderPostComments(commentList, post.comments || []);
-    postDetailModal._postSnapshot = { comments: (post.comments || []).length };
+  if (commentList && postDetailModal._postSnapshot?.comments !== comments.length) {
+    renderPostComments(commentList, comments);
+    postDetailModal._postSnapshot = { comments: comments.length };
   }
 }
+function recordPostViewOnce(postId) {
+  const seenKey = "altuvera-post-viewed-" + postId;
+  let alreadySeen = false;
+  try { alreadySeen = sessionStorage.getItem(seenKey) === "1"; } catch (error) {}
+  if (alreadySeen) return;
+  try { sessionStorage.setItem(seenKey, "1"); } catch (error) {}
+  recordPostView(postId);
+}
+
 function activatePostCard(card) {
   if (!card || card.dataset.imageReady !== "true" || card.dataset.inView !== "true") return;
   if (!card.dataset.statsAnimated) {
@@ -1521,13 +1593,7 @@ function activatePostCard(card) {
   }
   if (card.dataset.viewRecorded === "true") return;
   card.dataset.viewRecorded = "true";
-  const seenKey = "altuvera-post-viewed-" + card.dataset.postId;
-  let alreadySeen = false;
-  try { alreadySeen = sessionStorage.getItem(seenKey) === "1"; } catch (error) {}
-  if (!alreadySeen) {
-    try { sessionStorage.setItem(seenKey, "1"); } catch (error) {}
-    recordPostView(card.dataset.postId);
-  }
+  recordPostViewOnce(card.dataset.postId);
 }
 
 function observePostCards() {
@@ -1597,6 +1663,7 @@ function renderPosts() {
   if (postsEmpty) postsEmpty.hidden = portfolioPosts.length !== 0;
   postsFeed.hidden = portfolioPosts.length === 0;
   observePostCards();
+  observePostImageWarmup();
   setPostsMode(postsMode);
   updatePostsCarouselPosition();
 }
@@ -1749,7 +1816,7 @@ if (postsFeed) {
 
 function movePostsCarousel(direction) {
   if (!postsFeed) return;
-  const cards = $(".post-card", postsFeed);
+  const cards = selectorAll(".post-card", postsFeed);
   if (!cards.length) return;
   let current = cards.findIndex(card => card.classList.contains("is-active"));
   if (current < 0) current = 0;
@@ -1761,7 +1828,7 @@ function restartPostsSlideTimer() {
   if (activePage !== "posts" || postsMode !== "carousel" || document.hidden) return;
   postsSlideTimer = window.setInterval(() => {
     if (Date.now() < postsUserActiveUntil || activePage !== "posts" || postsMode !== "carousel") return;
-    const cards = $(".post-card", postsFeed);
+    const cards = selectorAll(".post-card", postsFeed);
     if (cards.length < 2) return;
     const active = cards.findIndex(card => card.classList.contains("is-active"));
     movePostsCarousel(active >= cards.length - 1 ? -Math.max(1, cards.length - 1) : 1);
@@ -1988,14 +2055,11 @@ function editAdminPost(postId) {
   $("#adminPostFormMessage").classList.remove("is-error", "is-success");
   $("#adminPostForm").scrollIntoView({ behavior: "smooth", block: "nearest" });
 }
-async function uploadPostPhoto(file) {
+async function uploadPostPhoto(file, onProgress) {
+  const optimized = await optimizePortfolioImage(file);
   const form = new FormData();
-  form.append("image", file, file.name || "portfolio-photo");
-  const response = await fetch("/api/portfolio/media/upload", {
-    method: "POST", credentials: "same-origin", cache: "no-store",
-    headers: { Accept: "application/json" }, body: form
-  });
-  const data = await readPostApiResponse(response, "Photo upload failed.");
+  form.append("image", optimized, optimized.name || "portfolio-photo");
+  const data = await uploadWithProgress("/api/portfolio/media/upload", form, onProgress);
   if (!data.url) throw new Error("The upload service did not return a saved image URL.");
   return String(data.url);
 }
@@ -2070,9 +2134,17 @@ async function handleAdminPostSubmit(event) {
   try {
     let image = $("#adminPostImage").value.trim();
     if (pendingAdminPostImage) {
-      setAdminPostPublishButton(true, "UPLOADING…");
-      if (message) message.textContent = "Uploading your photo to secure storage…";
-      image = await uploadPostPhoto(pendingAdminPostImage);
+      setAdminPostPublishButton(true, "PREPARING IMAGE");
+      if (message) message.textContent = "Optimizing your photo for faster loading…";
+      updateUploadMeter("adminPostUploadProgress", 0);
+      image = await uploadPostPhoto(pendingAdminPostImage, percent => {
+        setAdminPostPublishButton(true, "UPLOADING " + percent + "%");
+        if (message) message.textContent = "Uploading your photo · " + percent + "%";
+        updateUploadMeter("adminPostUploadProgress", percent);
+      });
+      setAdminPostPublishButton(true, "VERIFYING 100%");
+      if (message) message.textContent = "Upload complete · 100% · Verifying saved image…";
+      updateUploadMeter("adminPostUploadProgress", 100);
       $("#adminPostImage").value = image;
       pendingAdminPostImage = null;
       setAdminPostPreview(image);
@@ -2113,11 +2185,13 @@ async function handleAdminPostSubmit(event) {
       await loadPosts(false);
     }
 
+    hideUploadMeter("adminPostUploadProgress");
     resetAdminPostForm(postId
       ? "Photo updated successfully. Your changes are saved."
       : "Photo published successfully. It is saved and visible in the posts feed.");
     showToast(postId ? "Photo updated successfully." : "Photo published successfully.");
   } catch (error) {
+    hideUploadMeter("adminPostUploadProgress");
     if (message) {
       message.textContent = "Failed: " + (error && error.message ? error.message : "The photo could not be saved.");
       message.classList.remove("is-success");
