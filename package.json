@@ -1,12 +1,1 @@
-{
-  "name": "fabrice-professional-portfolio",
-  "version": "2.1.0",
-  "private": true,
-  "description": "Responsive personal portfolio with a database-backed image and content management studio.",
-  "engines": {
-    "node": "26.x"
-  },
-  "dependencies": {
-    "@neondatabase/serverless": "^1.0.2"
-  }
-}
+{"name":"fabrice-original-portfolio","version":"1.0.0","private":true,"description":"Restored single-page Fabrice IGIRANEZA portfolio."}
