@@ -7,7 +7,8 @@ const STATUS_KEY = "portfolio/workshots/live/refresh-state.json";
 const CONTACT_DAILY_KEY = "portfolio/workshots/contact-daily/latest.json";
 const CONTACT_DAILY_STATUS_KEY = "portfolio/workshots/contact-daily/status.json";
 const REFRESH_INTERVAL = 10 * 60 * 1000;
-const CAPTURE_PIPELINE_VERSION = "ready-data-20261224";
+const CAPTURE_PIPELINE_VERSION = "six-pages-ready-data-20261226-v2";
+const DAILY_CAPTURE_VERSION = "six-pages-ready-data-20261226-v2";
 const TARGETS = [
   {
     key: "altuvera-home",
@@ -398,7 +399,8 @@ async function captureDailyContactScreenshot(env, scheduledTime = Date.now(), fo
     readJson(env.PORTFOLIO_SHOTS, CONTACT_DAILY_KEY, { contactDaily: null }),
     readJson(env.PORTFOLIO_SHOTS, CONTACT_DAILY_STATUS_KEY, { state: "idle" })
   ]);
-  if (!force && saved.contactDaily && saved.contactDaily.day === day && saved.contactDaily.url) {
+  if (!force && saved.contactDaily && saved.contactDaily.day === day &&
+      saved.contactDaily.url && saved.contactDaily.captureVersion === DAILY_CAPTURE_VERSION) {
     const deletedPreviousScreenshots = await cleanupDailyScreenshotVersions(env, saved.contactDaily.objectKey);
     return { state: "ready", contactDaily: saved.contactDaily, reused: true, deletedPreviousScreenshots };
   }
@@ -533,6 +535,7 @@ async function captureDailyContactScreenshot(env, scheduledTime = Date.now(), fo
       scrollPercent: Math.round(scrollRatio * 100),
       viewport: "1440x900",
       source: "daily-random-page-capture",
+      captureVersion: DAILY_CAPTURE_VERSION,
       updatedAt
     };
     await writeJson(env.PORTFOLIO_SHOTS, CONTACT_DAILY_KEY, {
