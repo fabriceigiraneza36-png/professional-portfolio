@@ -584,7 +584,7 @@ async function captureDailyContactScreenshot(env, scheduledTime = Date.now(), fo
 
 async function refreshDailyContactScreenshot(request, env, incoming) {
   const origin = request.headers.get("origin");
-  if (origin && origin !== incoming.origin) return jsonResponse({ error: "Origin not allowed." }, 403);
+  if (origin !== incoming.origin) return jsonResponse({ error: "Origin not allowed." }, 403);
   try {
     const force = incoming.searchParams.get("force") === "1";
     const result = await captureDailyContactScreenshot(env, Date.now(), force);
