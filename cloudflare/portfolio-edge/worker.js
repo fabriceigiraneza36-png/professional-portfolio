@@ -393,13 +393,13 @@ async function captureOneWorkshot(env, target) {
   };
 }
 
-async function captureDailyContactScreenshot(env, scheduledTime = Date.now(), force = false, requestedPageKey = null) {
+async function captureDailyContactScreenshot(env, scheduledTime = Date.now()) {
   const day = new Date(Number(scheduledTime) || Date.now()).toISOString().slice(0, 10);
   const [saved, savedStatus] = await Promise.all([
     readJson(env.PORTFOLIO_SHOTS, CONTACT_DAILY_KEY, { contactDaily: null }),
     readJson(env.PORTFOLIO_SHOTS, CONTACT_DAILY_STATUS_KEY, { state: "idle" })
   ]);
-  if (!force && saved.contactDaily && saved.contactDaily.day === day &&
+  if (saved.contactDaily && saved.contactDaily.day === day &&
       saved.contactDaily.url && saved.contactDaily.captureVersion === DAILY_CAPTURE_VERSION) {
     const deletedPreviousScreenshots = await cleanupDailyScreenshotVersions(env, saved.contactDaily.objectKey);
     return { state: "ready", contactDaily: saved.contactDaily, reused: true, deletedPreviousScreenshots };
@@ -411,7 +411,7 @@ async function captureDailyContactScreenshot(env, scheduledTime = Date.now(), fo
     return { state: "capturing", day, startedAt: savedStatus.startedAt };
   }
 
-  const target = DAILY_TARGETS.find((item) => item.key === requestedPageKey) || DAILY_TARGETS[Math.floor(Math.random() * DAILY_TARGETS.length)];
+  const target = DAILY_TARGETS[Math.floor(Math.random() * DAILY_TARGETS.length)];
   const scrollRatio = Number((0.2 + Math.random() * 0.58).toFixed(3));
   const startedAt = new Date(now).toISOString();
   await writeJson(env.PORTFOLIO_SHOTS, CONTACT_DAILY_STATUS_KEY, {
@@ -598,12 +598,7 @@ async function refreshDailyContactScreenshot(request, env, incoming) {
     ((origin === null || origin === "null") && refererOrigin === incoming.origin);
   if (!allowedOrigin) return jsonResponse({ error: "Origin not allowed." }, 403);
   try {
-    const force = incoming.searchParams.get("force") === "1";
-    const requestedPageKey = incoming.searchParams.get("page");
-    if (requestedPageKey && (!force || !DAILY_TARGETS.some((target) => target.key === requestedPageKey))) {
-      return jsonResponse({ error: "Invalid forced page selection." }, 400);
-    }
-    const result = await captureDailyContactScreenshot(env, Date.now(), force, requestedPageKey);
+    const result = await captureDailyContactScreenshot(env, Date.now());
     return jsonResponse(result, result.state === "capturing" ? 202 : 200);
   } catch (error) {
     console.error("Daily Altuvera contact screenshot failed:", error);
