@@ -14,6 +14,7 @@ const selectorAll = (selector, root = document) => Array.from(root.querySelector
 const LOCATION_MAP_STYLE = "https://tiles.openfreemap.org/styles/dark";
 const LOCATION_MAP_MODULE = "https://cdn.jsdelivr.net/npm/maplibre-gl@6.23.1/dist/maplibre-gl.mjs";
 let mapLibraryPromise = null;
+let locationMapLibrary = null;
 let adminLocationMap = null;
 let adminLocationMarker = null;
 let adminMapInitialization = null;
@@ -56,13 +57,18 @@ function createMapCreditControl() {
     onAdd() {
       const container = document.createElement("div");
       container.className = "maplibregl-ctrl maplibregl-ctrl-attrib map-credit-control";
-      const link = document.createElement("a");
-      link.href = "https://www.openstreetmap.org/copyright";
-      link.target = "_blank";
-      link.rel = "noopener noreferrer";
-      link.textContent = "Map data © OpenStreetMap contributors";
-      link.setAttribute("aria-label", "Map data attribution and licence");
-      container.appendChild(link);
+      const tileCredit = document.createElement("a");
+      tileCredit.href = "https://openmaptiles.org/";
+      tileCredit.target = "_blank";
+      tileCredit.rel = "noopener noreferrer";
+      tileCredit.textContent = "© OpenMapTiles";
+      const dataCredit = document.createElement("a");
+      dataCredit.href = "https://www.openstreetmap.org/copyright";
+      dataCredit.target = "_blank";
+      dataCredit.rel = "noopener noreferrer";
+      dataCredit.textContent = "© OpenStreetMap contributors";
+      dataCredit.setAttribute("aria-label", "Map data attribution and licence");
+      container.append(tileCredit, document.createTextNode(" "), dataCredit);
       this.container = container;
       return container;
     },
@@ -325,7 +331,7 @@ function updatePublicLocationMap() {
   if (label) label.textContent = (location.address || location.name).toLocaleUpperCase();
   if (!publicLocationMap || !publicLocationMarker) return;
   publicLocationMarker.setLngLat([location.lng, location.lat]);
-  publicLocationMarker.setPopup(createLocationPopup(window.__portfolioMapLibrary, location));
+  publicLocationMarker.setPopup(createLocationPopup(locationMapLibrary, location));
   publicLocationMap.easeTo({ center: [location.lng, location.lat], duration: 550 });
 }
 
@@ -341,7 +347,7 @@ async function renderPublicLocationMap() {
 
   publicMapInitialization = (async () => {
     const mapLibrary = await loadLocationMapLibrary();
-    window.__portfolioMapLibrary = mapLibrary;
+    locationMapLibrary = mapLibrary;
     if (!container.isConnected || !container.offsetWidth) return;
     const location = getSavedProfileLocation();
     publicLocationMap = new mapLibrary.Map({
