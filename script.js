@@ -695,6 +695,192 @@ const editorView = $("#adminEditorView");
 const editorFields = $("#adminEditorFields");
 const adminError = $("#adminError");
 const editorMessage = $("#adminEditorMessage");
+
+let cmsRevision = 0;
+let cmsSavedRevision = 0;
+let cmsSaveInFlight = false;
+let cmsSaveQueued = false;
+let cmsAutoSaveTimer = 0;
+let cmsSaveMode = "manual";
+const CMS_AUTOSAVE_DELAY = 850;
+const CMS_SAVE_MODE_KEY = "portfolio-admin-save-mode-v1";
+
+function readCmsSaveMode() {
+  try { return localStorage.getItem(CMS_SAVE_MODE_KEY) === "auto" ? "auto" : "manual"; }
+  catch (error) { return "manual"; }
+}
+cmsSaveMode = readCmsSaveMode();
+
+function updateUploadMeter(id, percent) {
+  const meter = $("#" + id);
+  if (!meter) return;
+  const value = Math.max(0, Math.min(100, Math.round(Number(percent) || 0)));
+  meter.hidden = false;
+  meter.setAttribute("aria-valuenow", String(value));
+  const fill = meter.querySelector(".admin-upload-progress-fill");
+  if (fill) fill.style.width = value + "%";
+}
+function hideUploadMeter(id) {
+  const meter = $("#" + id);
+  if (!meter) return;
+  meter.hidden = true;
+  meter.setAttribute("aria-valuenow", "0");
+  const fill = meter.querySelector(".admin-upload-progress-fill");
+  if (fill) fill.style.width = "0%";
+}
+function updateAdminSaveModeUI() {
+  const toggle = $("#adminAutoSaveMode");
+  const status = $("#adminSaveModeStatus");
+  const button = $("#adminSave");
+  const caption = button && button.querySelector("span");
+  if (toggle) toggle.checked = cmsSaveMode === "auto";
+  if (status) {
+    status.textContent = cmsSaveMode === "auto"
+      ? (cmsRevision > cmsSavedRevision ? "Auto-save enabled · changes pending" : "Auto-save enabled")
+      : (cmsRevision > cmsSavedRevision ? "Manual save · unsaved changes" : "Manual save mode");
+  }
+  if (caption) caption.textContent = cmsSaveMode === "auto" ? "SAVE NOW" : "SAVE CHANGES";
+  if (button) button.setAttribute("aria-label", cmsSaveMode === "auto" ? "Save changes now" : "Save changes");
+}
+function scheduleCmsAutoSave() {
+  window.clearTimeout(cmsAutoSaveTimer);
+  if (cmsSaveMode !== "auto" || cmsRevision <= cmsSavedRevision) return;
+  cmsAutoSaveTimer = window.setTimeout(() => {
+    cmsAutoSaveTimer = 0;
+    void saveCmsContent("auto");
+  }, CMS_AUTOSAVE_DELAY);
+}
+function setCmsField(key, value) {
+  if (!key || cmsFields[key] === value) return;
+  cmsFields[key] = value;
+  cmsRevision += 1;
+  updateAdminSaveModeUI();
+  if (cmsSaveMode === "auto") scheduleCmsAutoSave();
+}
+function setCmsSaveMode(mode) {
+  cmsSaveMode = mode === "auto" ? "auto" : "manual";
+  try { localStorage.setItem(CMS_SAVE_MODE_KEY, cmsSaveMode); } catch (error) {}
+  if (cmsSaveMode === "auto") scheduleCmsAutoSave();
+  else {
+    window.clearTimeout(cmsAutoSaveTimer);
+    cmsAutoSaveTimer = 0;
+  }
+  updateAdminSaveModeUI();
+}
+async function saveCmsContent(source = "manual") {
+  if (cmsSaveInFlight) {
+    cmsSaveQueued = true;
+    return;
+  }
+  if (cmsRevision <= cmsSavedRevision) {
+    updateAdminSaveModeUI();
+    if (source === "manual") showToast("Everything is already saved.");
+    return;
+  }
+  const saveRevision = cmsRevision;
+  const snapshot = Object.assign({}, cmsFields);
+  const button = $("#adminSave");
+  cmsSaveInFlight = true;
+  if (button) button.disabled = true;
+  if (editorMessage) editorMessage.textContent = source === "auto" ? "Auto-saving changes…" : "Saving portfolio content…";
+  try {
+    const response = await fetch("/api/portfolio/content", {
+      method: "POST", credentials: "same-origin", cache: "no-store",
+      headers: { "Content-Type": "application/json", Accept: "application/json" },
+      body: JSON.stringify({ fields: snapshot })
+    });
+    const result = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(result.error || "Portfolio content could not be saved.");
+    cmsSavedRevision = Math.max(cmsSavedRevision, saveRevision);
+    if (cmsRevision === saveRevision) {
+      cmsFields = Object.assign({}, result.fields || snapshot);
+      applyCmsFields(cmsFields);
+      if (editorMessage) editorMessage.textContent = source === "auto" ? "All changes auto-saved." : "Changes saved successfully.";
+      if (source === "manual") showToast("Portfolio updated.");
+    } else if (editorMessage) {
+      editorMessage.textContent = "Earlier changes saved. Newer edits are still pending.";
+    }
+    updateAdminSaveModeUI();
+  } catch (error) {
+    if (editorMessage) editorMessage.textContent = (source === "auto" ? "Auto-save failed: " : "Save failed: ") + (error.message || "Please try again.");
+    updateAdminSaveModeUI();
+  } finally {
+    cmsSaveInFlight = false;
+    if (button) button.disabled = false;
+    const queued = cmsSaveQueued;
+    cmsSaveQueued = false;
+    if (cmsSaveMode === "auto" && cmsRevision > cmsSavedRevision && (queued || source === "auto")) scheduleCmsAutoSave();
+  }
+}
+$("#adminAutoSaveMode")?.addEventListener("change", event => setCmsSaveMode(event.target.checked ? "auto" : "manual"));
+$("#adminSave")?.addEventListener("click", () => {
+  window.clearTimeout(cmsAutoSaveTimer);
+  cmsAutoSaveTimer = 0;
+  void saveCmsContent("manual");
+});
+updateAdminSaveModeUI();
+
+function parseUploadJson(xhr, fallback) {
+  let data = {};
+  try { data = xhr.responseText ? JSON.parse(xhr.responseText) : {}; }
+  catch (error) { throw new Error(fallback + " The upload service returned an unreadable response."); }
+  if (xhr.status < 200 || xhr.status >= 300) {
+    throw new Error(data && typeof data.error === "string" && data.error.trim()
+      ? data.error.trim() : fallback + " (HTTP " + xhr.status + ").");
+  }
+  if (data && typeof data.error === "string" && data.error.trim()) throw new Error(data.error.trim());
+  return data;
+}
+function uploadWithProgress(url, body, onProgress, contentType) {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open("POST", url, true);
+    xhr.withCredentials = true;
+    xhr.timeout = 120000;
+    xhr.setRequestHeader("Accept", "application/json");
+    if (contentType) xhr.setRequestHeader("Content-Type", contentType);
+    if (xhr.upload && typeof onProgress === "function") {
+      xhr.upload.addEventListener("progress", event => {
+        if (event.lengthComputable && event.total > 0) onProgress(Math.round(event.loaded / event.total * 100));
+      });
+    }
+    xhr.addEventListener("load", () => {
+      try { resolve(parseUploadJson(xhr, "Image upload failed.")); }
+      catch (error) { reject(error); }
+    });
+    xhr.addEventListener("error", () => reject(new Error("Network error while uploading the image. Please retry.")));
+    xhr.addEventListener("timeout", () => reject(new Error("Image upload timed out. Please retry.")));
+    xhr.addEventListener("abort", () => reject(new Error("Image upload was cancelled.")));
+    try { xhr.send(body); } catch (error) { reject(error); }
+  });
+}
+async function optimizePortfolioImage(file) {
+  if (!file || typeof createImageBitmap !== "function") return file;
+  let bitmap = null;
+  try {
+    try { bitmap = await createImageBitmap(file, { imageOrientation: "from-image" }); }
+    catch (error) { bitmap = await createImageBitmap(file); }
+    const largest = Math.max(bitmap.width, bitmap.height);
+    if (largest <= 1920 && file.size <= 420 * 1024) return file;
+    const scale = Math.min(1, 1920 / largest);
+    const width = Math.max(1, Math.round(bitmap.width * scale));
+    const height = Math.max(1, Math.round(bitmap.height * scale));
+    const canvas = document.createElement("canvas");
+    canvas.width = width;
+    canvas.height = height;
+    const context = canvas.getContext("2d", { alpha: true });
+    if (!context) return file;
+    context.drawImage(bitmap, 0, 0, width, height);
+    const blob = await new Promise(resolve => canvas.toBlob(resolve, "image/webp", 0.82));
+    if (!blob || blob.size >= file.size) return file;
+    const name = (file.name || "portfolio-image").replace(/\.[^.]+$/, "") + ".webp";
+    return new File([blob], name, { type: "image/webp", lastModified: Date.now() });
+  } catch (error) {
+    return file;
+  } finally {
+    if (bitmap && typeof bitmap.close === "function") bitmap.close();
+  }
+}
 let lastPasswordTouch = 0;
 let lastPasswordTouchToggle = 0;
 function toggleAdminPasswordVisibility() {
@@ -848,7 +1034,7 @@ function renderEditorFields() {
         urlInput.autocomplete = "off";
         urlInput.placeholder = "https://… or /assets/…";
         urlInput.value = cmsFields[key] || element.getAttribute("src") || "";
-        urlInput.addEventListener("input", () => { cmsFields[key] = urlInput.value.trim(); });
+        urlInput.addEventListener("input", () => setCmsField(key, urlInput.value.trim()));
         label.appendChild(urlInput);
         const upload = document.createElement("input");
         upload.type = "file";
@@ -866,7 +1052,7 @@ function renderEditorFields() {
         textarea.className = "admin-field-input admin-field-textarea";
         textarea.rows = Math.max(2, Math.min(5, Math.ceil((element.textContent.length || 60) / 48)));
         textarea.value = cmsFields[key] ?? element.textContent.trim();
-        textarea.addEventListener("input", () => { cmsFields[key] = textarea.value; });
+        textarea.addEventListener("input", () => setCmsField(key, textarea.value));
         label.appendChild(textarea);
       }
       editorFields.appendChild(label);
@@ -886,54 +1072,32 @@ async function uploadImage(fileInput, urlInput, key) {
     fileInput.value = "";
     return;
   }
-  if (editorMessage) editorMessage.textContent = "Uploading " + file.name + "…";
   try {
-    const dataUrl = await new Promise((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onload = () => resolve(String(reader.result || ""));
-      reader.onerror = () => reject(new Error("The image could not be read."));
-      reader.readAsDataURL(file);
+    if (editorMessage) editorMessage.textContent = "Optimizing " + file.name + "…";
+    const optimized = await optimizePortfolioImage(file);
+    const form = new FormData();
+    form.append("image", optimized, optimized.name || file.name || "portfolio-image");
+    updateUploadMeter("adminEditorUploadProgress", 0);
+    if (editorMessage) editorMessage.textContent = "Uploading " + file.name + " · 0%";
+    const result = await uploadWithProgress("/api/portfolio/media/upload", form, percent => {
+      updateUploadMeter("adminEditorUploadProgress", percent);
+      if (editorMessage) editorMessage.textContent = "Uploading " + file.name + " · " + percent + "%";
     });
-    const response = await fetch("/api/portfolio/media/upload", {
-      method: "POST", credentials: "same-origin", cache: "no-store",
-      headers: { "Content-Type": "application/json", Accept: "application/json" },
-      body: JSON.stringify({ name: file.name, contentType: file.type, data: dataUrl.split(",")[1] })
-    });
-    const result = await response.json().catch(() => ({}));
-    if (!response.ok || !result.url) throw new Error(result.error || "Upload failed.");
-    cmsFields[key] = result.url;
+    if (!result.url) throw new Error("Upload did not return a saved image URL.");
+    setCmsField(key, result.url);
     urlInput.value = result.url;
     const element = selectorAll("[data-cms-image]").find(item => imageKey(item) === key);
     if (element) element.src = result.url;
-    if (editorMessage) editorMessage.textContent = "Image uploaded. Save changes to publish it.";
+    if (editorMessage) editorMessage.textContent = cmsSaveMode === "auto"
+      ? "Image uploaded · 100% · Auto-saving this change…"
+      : "Image uploaded · 100% · Save changes to publish it.";
   } catch (error) {
     if (editorMessage) editorMessage.textContent = error.message || "Image upload failed.";
   } finally {
+    hideUploadMeter("adminEditorUploadProgress");
     fileInput.value = "";
   }
 }
-$("#adminSave")?.addEventListener("click", async () => {
-  const button = $("#adminSave");
-  if (button) button.disabled = true;
-  if (editorMessage) editorMessage.textContent = "Saving portfolio content…";
-  try {
-    const response = await fetch("/api/portfolio/content", {
-      method: "POST", credentials: "same-origin", cache: "no-store",
-      headers: { "Content-Type": "application/json", Accept: "application/json" },
-      body: JSON.stringify({ fields: cmsFields })
-    });
-    const result = await response.json().catch(() => ({}));
-    if (!response.ok) throw new Error(result.error || "Portfolio content could not be saved.");
-    applyCmsFields(result.fields || cmsFields);
-    if (editorMessage) editorMessage.textContent = "Changes saved successfully.";
-    showToast("Portfolio updated.");
-    renderEditorFields();
-  } catch (error) {
-    if (editorMessage) editorMessage.textContent = error.message || "Save failed.";
-  } finally {
-    if (button) button.disabled = false;
-  }
-});
 $("#adminLogout")?.addEventListener("click", async () => {
   try {
     await fetch("/api/portfolio/admin/logout", {
