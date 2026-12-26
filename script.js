@@ -1,7 +1,7 @@
 (() => {
 "use strict";
 
-const pageNames = ["hero", "about", "company", "certificates", "location", "contact"];
+const pageNames = ["hero", "about", "posts", "company", "certificates", "location", "contact"];
 let activePage = "hero";
 const pageHistory = ["hero"];
 let toastTimer = 0;
@@ -10,6 +10,7 @@ const $$ = (selector, root = document) => Array.from(root.querySelectorAll(selec
 
 function activatePage(name, push = true) {
   if (!pageNames.includes(name) || name === activePage) return;
+  if (activePage === "posts" && name !== "posts") stopPostsPolling();
   const current = $('.pg[data-page="' + activePage + '"]');
   const next = $('.pg[data-page="' + name + '"]');
   if (!next) return;
@@ -23,6 +24,7 @@ function activatePage(name, push = true) {
   next.setAttribute("aria-hidden", "false");
   activePage = name;
   if (name === "contact") loadDailyPreview();
+  if (name === "posts") startPostsPolling();
 }
 function goBack() {
   if (pageHistory.length > 1) pageHistory.pop();
@@ -186,6 +188,7 @@ function showAdminEditor() {
   if (loginView) loginView.hidden = true;
   if (editorView) editorView.hidden = false;
   renderEditorFields();
+  loadAdminPosts();
 }
 async function getAdminSession() {
   const response = await fetch("/api/portfolio/admin/session", {
@@ -367,6 +370,608 @@ $("#adminLogout")?.addEventListener("click", async () => {
     });
   } finally {
     closeAdmin();
+  }
+});
+
+
+
+// Public posts feed. Engagement is persisted by the portfolio Worker and refreshed while visible.
+const postsFeed = $("#postsFeed");
+const postsStatus = $("#postsStatus");
+const postsEmpty = $("#postsEmpty");
+const postsModeToggle = $("#postsModeToggle");
+const postsCarouselControls = $("#postsCarouselControls");
+const postsCarouselPosition = $("#postsCarouselPosition");
+let portfolioPosts = [];
+let postsPollTimer = 0;
+let postsSlideTimer = 0;
+let postsMode = "gallery";
+let postsModeManuallySet = false;
+let postsObserver = null;
+let postsUserActiveUntil = 0;
+let postsRenderIds = "";
+let visitorIdentityCache = "";
+
+function getVisitorIdentity() {
+  if (visitorIdentityCache) return visitorIdentityCache;
+  try {
+    let value = localStorage.getItem("altuvera-portfolio-visitor");
+    if (!value) {
+      value = window.crypto && crypto.randomUUID ? crypto.randomUUID() :
+        "v" + Date.now().toString(36) + Math.random().toString(36).slice(2);
+      localStorage.setItem("altuvera-portfolio-visitor", value);
+    }
+    visitorIdentityCache = value;
+  } catch (error) {
+    visitorIdentityCache = "v" + Date.now().toString(36) + Math.random().toString(36).slice(2);
+  }
+  return visitorIdentityCache;
+}
+function shortPostCount(value) {
+  const number = Math.max(0, Number(value) || 0);
+  return new Intl.NumberFormat(undefined, {
+    notation: number >= 10000 ? "compact" : "standard",
+    maximumFractionDigits: 1
+  }).format(number);
+}
+function postDate(value) {
+  const date = new Date(value || Date.now());
+  if (Number.isNaN(date.getTime())) return "Recently";
+  return new Intl.DateTimeFormat(undefined, { dateStyle: "medium" }).format(date);
+}
+function makePostNode(tag, className, text) {
+  const element = document.createElement(tag);
+  if (className) element.className = className;
+  if (text !== undefined && text !== null) element.textContent = String(text);
+  return element;
+}
+function makePostAction(iconClass, label, action, count, liked) {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "post-action" + (liked ? " is-liked" : "");
+  button.dataset.postAction = action;
+  button.setAttribute("aria-label", label);
+  if (action === "like") button.setAttribute("aria-pressed", liked ? "true" : "false");
+  const icon = document.createElement("i");
+  icon.className = iconClass;
+  button.appendChild(icon);
+  const value = makePostNode("span", "post-action-count", shortPostCount(count));
+  value.dataset.stat = action === "like" ? "likes" : action === "comment" ? "comments" : "views";
+  value.dataset.count = String(count || 0);
+  button.appendChild(value);
+  return button;
+}
+function makePostCard(post) {
+  const card = makePostNode("article", "post-card");
+  card.dataset.postId = post.id;
+  const header = makePostNode("header", "post-card-header");
+  const avatar = makePostNode("span", "post-avatar", "FI");
+  avatar.setAttribute("aria-hidden", "true");
+  const author = makePostNode("span", "post-author", "Fabrice IGIRANEZA");
+  const date = makePostNode("time", "post-date", postDate(post.createdAt));
+  date.dateTime = post.createdAt || "";
+  const identity = makePostNode("div", "post-identity");
+  identity.append(author, date);
+  const menu = makePostNode("span", "post-mark", "FI");
+  menu.setAttribute("aria-label", "Posted by Fabrice IGIRANEZA");
+  header.append(avatar, identity, menu);
+
+  const media = makePostNode("div", "post-media");
+  const image = document.createElement("img");
+  image.src = post.image;
+  image.alt = post.alt || post.title || "Photo shared by Fabrice IGIRANEZA";
+  image.loading = "lazy";
+  image.decoding = "async";
+  media.appendChild(image);
+
+  const actions = makePostNode("div", "post-actions");
+  actions.append(
+    makePostAction("fa-regular fa-heart", "Like post", "like", post.likes, post.likedByMe),
+    makePostAction("fa-regular fa-comment", "Comment on post", "comment", (post.comments || []).length, false)
+  );
+  const views = makePostNode("div", "post-view-count");
+  const eye = makePostNode("i", "fa-regular fa-eye");
+  eye.setAttribute("aria-hidden", "true");
+  views.append(eye, makePostNode("span", "", shortPostCount(post.views)));
+  views.lastChild.dataset.stat = "views";
+  views.lastChild.dataset.count = String(post.views || 0);
+  actions.appendChild(views);
+
+  const caption = makePostNode("div", "post-caption");
+  caption.appendChild(makePostNode("strong", "", post.title || "A moment from the journey"));
+  if (post.caption) caption.appendChild(makePostNode("p", "", post.caption));
+  if (post.location) {
+    const location = makePostNode("span", "post-location");
+    location.appendChild(makePostNode("i", "fa-solid fa-location-dot"));
+    location.appendChild(document.createTextNode(" " + post.location));
+    caption.appendChild(location);
+  }
+
+  const comments = makePostNode("div", "post-comments");
+  comments.dataset.commentList = "true";
+  renderPostComments(comments, post.comments || []);
+  const form = document.createElement("form");
+  form.className = "post-comment-form";
+  form.dataset.commentForm = "true";
+  const name = document.createElement("input");
+  name.type = "text";
+  name.name = "name";
+  name.maxLength = 32;
+  name.autocomplete = "nickname";
+  name.placeholder = "Name";
+  name.setAttribute("aria-label", "Your name");
+  const input = document.createElement("input");
+  input.type = "text";
+  input.name = "comment";
+  input.maxLength = 500;
+  input.required = true;
+  input.placeholder = "Add a comment…";
+  input.setAttribute("aria-label", "Write a comment");
+  const send = makePostNode("button", "post-comment-send", "Post");
+  send.type = "submit";
+  form.append(name, input, send);
+
+  card.append(header, media, actions, caption, comments, form);
+  card._postSnapshot = { comments: (post.comments || []).length };
+  return card;
+}
+function renderPostComments(container, comments) {
+  container.replaceChildren();
+  if (!comments.length) {
+    container.appendChild(makePostNode("p", "post-no-comments", "Be the first to comment."));
+    return;
+  }
+  const recent = comments.slice(-2);
+  recent.forEach(comment => {
+    const item = makePostNode("p", "post-comment");
+    item.appendChild(makePostNode("strong", "", comment.name || "Visitor"));
+    item.appendChild(document.createTextNode(" " + (comment.text || "")));
+    container.appendChild(item);
+  });
+  if (comments.length > 2) {
+    const more = makePostNode("span", "post-more-comments", (comments.length - 2) + " earlier comments ·");
+    container.prepend(more);
+  }
+}
+function animatePostNumber(element, target, animate) {
+  const value = Math.max(0, Number(target) || 0);
+  const previous = Number(element.dataset.count || 0);
+  element.dataset.count = String(value);
+  if (!animate || previous === value) {
+    element.textContent = shortPostCount(value);
+    return;
+  }
+  const start = performance.now();
+  const duration = 620;
+  const from = previous;
+  const draw = now => {
+    const progress = Math.min(1, (now - start) / duration);
+    const eased = 1 - Math.pow(1 - progress, 3);
+    const current = Math.round(from + (value - from) * eased);
+    element.textContent = shortPostCount(current);
+    if (progress < 1) requestAnimationFrame(draw);
+  };
+  requestAnimationFrame(draw);
+}
+function updatePostCard(card, post, animate) {
+  const values = { likes: post.likes, comments: (post.comments || []).length, views: post.views };
+  Object.keys(values).forEach(key => {
+    const node = card.querySelector('[data-stat="' + key + '"]');
+    if (node) animatePostNumber(node, values[key], animate);
+  });
+  const like = card.querySelector('[data-post-action="like"]');
+  if (like) {
+    like.classList.toggle("is-liked", Boolean(post.likedByMe));
+    like.setAttribute("aria-pressed", post.likedByMe ? "true" : "false");
+  }
+  const commentList = card.querySelector("[data-comment-list]");
+  if (commentList && card._postSnapshot?.comments !== (post.comments || []).length) {
+    renderPostComments(commentList, post.comments || []);
+    card._postSnapshot = { comments: (post.comments || []).length };
+  }
+}
+function observePostCards() {
+  if (postsObserver) postsObserver.disconnect();
+  if (!postsFeed || !("IntersectionObserver" in window)) return;
+  postsObserver = new IntersectionObserver(entries => {
+    entries.forEach(entry => {
+      const card = entry.target;
+      if (entry.isIntersecting && entry.intersectionRatio >= 0.56) {
+        card.classList.add("is-active");
+        if (!card.dataset.statsAnimated) {
+          card.dataset.statsAnimated = "true";
+          const post = portfolioPosts.find(item => item.id === card.dataset.postId);
+          if (post) updatePostCard(card, post, true);
+        }
+        const seenKey = "altuvera-post-viewed-" + card.dataset.postId;
+        let alreadySeen = false;
+        try { alreadySeen = sessionStorage.getItem(seenKey) === "1"; } catch (error) {}
+        if (!alreadySeen) {
+          try { sessionStorage.setItem(seenKey, "1"); } catch (error) {}
+          recordPostView(card.dataset.postId);
+        }
+      } else {
+        card.classList.remove("is-active");
+      }
+    });
+    updatePostsCarouselPosition();
+  }, { threshold: [0.25, 0.56, 0.75] });
+  $(".post-card", postsFeed).forEach(card => postsObserver.observe(card));
+}
+function currentPostsDefaultMode() {
+  return window.matchMedia("(max-width: 720px)").matches ? "carousel" : "gallery";
+}
+function setPostsMode(mode, manual) {
+  if (!postsFeed) return;
+  postsMode = mode === "carousel" ? "carousel" : "gallery";
+  if (manual) postsModeManuallySet = true;
+  postsFeed.dataset.mode = postsMode;
+  if (postsModeToggle) {
+    postsModeToggle.innerHTML = postsMode === "gallery"
+      ? '<i class="fa-solid fa-layer-group" aria-hidden="true"></i>'
+      : '<i class="fa-solid fa-grip" aria-hidden="true"></i>';
+    postsModeToggle.setAttribute("aria-label", postsMode === "gallery" ? "Switch to slideshow layout" : "Switch to gallery layout");
+    postsModeToggle.title = postsMode === "gallery" ? "Switch layout" : "Switch layout";
+  }
+  if (postsCarouselControls) postsCarouselControls.hidden = postsMode !== "carousel" || window.matchMedia("(max-width: 720px)").matches;
+  if (postsObserver) observePostCards();
+  updatePostsCarouselPosition();
+  restartPostsSlideTimer();
+}
+function updatePostsCarouselPosition() {
+  if (!postsFeed || !postsCarouselPosition) return;
+  const cards = $(".post-card", postsFeed);
+  if (!cards.length) {
+    postsCarouselPosition.textContent = "00 / 00";
+    return;
+  }
+  let activeIndex = cards.findIndex(card => card.classList.contains("is-active"));
+  if (activeIndex < 0) activeIndex = Math.max(0, cards.findIndex(card => card.getBoundingClientRect().left >= postsFeed.getBoundingClientRect().left - 12));
+  postsCarouselPosition.textContent = String(activeIndex + 1).padStart(2, "0") + " / " + String(cards.length).padStart(2, "0");
+}
+function renderPosts() {
+  if (!postsFeed) return;
+  const ids = portfolioPosts.map(post => post.id).join("|");
+  if (ids === postsRenderIds && $(".post-card", postsFeed).length === portfolioPosts.length) {
+    portfolioPosts.forEach(post => {
+      const card = postsFeed.querySelector('[data-post-id="' + CSS.escape(post.id) + '"]');
+      if (card) updatePostCard(card, post, card.dataset.statsAnimated === "true");
+    });
+    return;
+  }
+  postsRenderIds = ids;
+  postsFeed.replaceChildren();
+  portfolioPosts.forEach(post => postsFeed.appendChild(makePostCard(post)));
+  if (postsStatus) postsStatus.textContent = portfolioPosts.length + (portfolioPosts.length === 1 ? " published moment" : " published moments");
+  if (postsEmpty) postsEmpty.hidden = portfolioPosts.length !== 0;
+  postsFeed.hidden = portfolioPosts.length === 0;
+  observePostCards();
+  setPostsMode(postsMode);
+  updatePostsCarouselPosition();
+}
+async function loadPosts(silent) {
+  try {
+    const response = await fetch("/api/portfolio/posts?viewerId=" + encodeURIComponent(getVisitorIdentity()), {
+      credentials: "same-origin", cache: "no-store", headers: { Accept: "application/json" }
+    });
+    if (!response.ok) throw new Error("Posts could not be loaded.");
+    const data = await response.json();
+    portfolioPosts = Array.isArray(data.posts) ? data.posts : [];
+    renderPosts();
+  } catch (error) {
+    if (postsStatus && !silent) postsStatus.textContent = "Posts are temporarily unavailable.";
+    if (!silent && postsFeed && !postsFeed.querySelector(".post-card")) {
+      postsFeed.replaceChildren(makePostNode("p", "posts-loading-error", "The posts feed could not be reached. Please try again."));
+    }
+  }
+}
+async function postAction(postId, action, payload) {
+  const response = await fetch("/api/portfolio/posts/" + encodeURIComponent(postId) + "/" + action, {
+    method: "POST", credentials: "same-origin", cache: "no-store",
+    headers: { "Content-Type": "application/json", Accept: "application/json" },
+    body: JSON.stringify(Object.assign({ visitorId: getVisitorIdentity() }, payload || {}))
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok || !data.post) throw new Error(data.error || "This action could not be completed.");
+  const index = portfolioPosts.findIndex(post => post.id === postId);
+  if (index >= 0) portfolioPosts[index] = data.post;
+  const card = postsFeed && postsFeed.querySelector('[data-post-id="' + CSS.escape(postId) + '"]');
+  if (card) updatePostCard(card, data.post, true);
+  return data.post;
+}
+async function recordPostView(postId) {
+  try { await postAction(postId, "view", {}); }
+  catch (error) { console.warn("Post view could not be recorded.", error); }
+}
+async function togglePostLike(postId, button) {
+  if (button) button.disabled = true;
+  try { await postAction(postId, "like", {}); }
+  catch (error) { showToast(error.message || "Like could not be saved."); }
+  finally { if (button) button.disabled = false; }
+}
+async function submitPostComment(form) {
+  const card = form.closest(".post-card");
+  const postId = card && card.dataset.postId;
+  const field = form.querySelector('[name="comment"]');
+  const nameField = form.querySelector('[name="name"]');
+  const text = field && field.value.trim();
+  if (!postId || !text) return;
+  const button = form.querySelector("button[type=submit]");
+  if (button) button.disabled = true;
+  try {
+    await postAction(postId, "comments", {
+      name: nameField && nameField.value.trim() ? nameField.value.trim() : "Visitor",
+      text
+    });
+    field.value = "";
+    showToast("Comment posted.");
+  } catch (error) {
+    showToast(error.message || "Comment could not be posted.");
+  } finally {
+    if (button) button.disabled = false;
+  }
+}
+if (postsFeed) {
+  postsFeed.addEventListener("click", event => {
+    const action = event.target.closest("[data-post-action]");
+    if (!action) return;
+    const card = action.closest(".post-card");
+    if (!card) return;
+    const postId = card.dataset.postId;
+    const type = action.dataset.postAction;
+    if (type === "like") togglePostLike(postId, action);
+    if (type === "comment") {
+      const input = card.querySelector('[name="comment"]');
+      if (input) input.focus({ preventScroll: true });
+    }
+  });
+  postsFeed.addEventListener("submit", event => {
+    const form = event.target.closest("[data-comment-form]");
+    if (!form) return;
+    event.preventDefault();
+    submitPostComment(form);
+  });
+  postsFeed.addEventListener("scroll", () => {
+    updatePostsCarouselPosition();
+    postsUserActiveUntil = Date.now() + 4500;
+    if (postsSlideTimer) restartPostsSlideTimer();
+  }, { passive: true });
+  postsFeed.addEventListener("pointerdown", event => {
+    if (postsMode !== "carousel" || event.pointerType !== "mouse" || event.button !== 0 ||
+        event.target.closest("button,input,textarea,a")) return;
+    postsFeed._dragStart = { x: event.clientX, scroll: postsFeed.scrollLeft, pointerId: event.pointerId };
+    postsFeed.classList.add("is-dragging");
+    postsFeed.setPointerCapture(event.pointerId);
+  });
+  postsFeed.addEventListener("pointermove", event => {
+    if (!postsFeed._dragStart) return;
+    postsFeed.scrollLeft = postsFeed._dragStart.scroll - (event.clientX - postsFeed._dragStart.x);
+  });
+  const endPostDrag = () => { postsFeed._dragStart = null; postsFeed.classList.remove("is-dragging"); };
+  postsFeed.addEventListener("pointerup", endPostDrag);
+  postsFeed.addEventListener("pointercancel", endPostDrag);
+  postsFeed.addEventListener("keydown", event => {
+    if (postsMode !== "carousel") return;
+    if (event.key === "ArrowRight") { event.preventDefault(); movePostsCarousel(1); }
+    if (event.key === "ArrowLeft") { event.preventDefault(); movePostsCarousel(-1); }
+  });
+}
+function movePostsCarousel(direction) {
+  if (!postsFeed) return;
+  const cards = $(".post-card", postsFeed);
+  if (!cards.length) return;
+  let current = cards.findIndex(card => card.classList.contains("is-active"));
+  if (current < 0) current = 0;
+  const next = cards[Math.max(0, Math.min(cards.length - 1, current + direction))];
+  if (next) next.scrollIntoView({ behavior: "smooth", block: "nearest", inline: "center" });
+}
+function restartPostsSlideTimer() {
+  window.clearInterval(postsSlideTimer);
+  if (activePage !== "posts" || postsMode !== "carousel" || document.hidden) return;
+  postsSlideTimer = window.setInterval(() => {
+    if (Date.now() < postsUserActiveUntil || activePage !== "posts" || postsMode !== "carousel") return;
+    const cards = $(".post-card", postsFeed);
+    if (cards.length < 2) return;
+    const active = cards.findIndex(card => card.classList.contains("is-active"));
+    movePostsCarousel(active >= cards.length - 1 ? -Math.max(1, cards.length - 1) : 1);
+  }, 6200);
+}
+function startPostsPolling() {
+  window.clearInterval(postsPollTimer);
+  loadPosts(false);
+  postsPollTimer = window.setInterval(() => {
+    if (activePage === "posts" && !document.hidden) loadPosts(true);
+  }, 6500);
+  restartPostsSlideTimer();
+}
+function stopPostsPolling() {
+  window.clearInterval(postsPollTimer);
+  window.clearInterval(postsSlideTimer);
+}
+if (postsModeToggle) postsModeToggle.addEventListener("click", () => {
+  setPostsMode(postsMode === "gallery" ? "carousel" : "gallery", true);
+});
+$("#postsPrev")?.addEventListener("click", () => movePostsCarousel(-1));
+$("#postsNext")?.addEventListener("click", () => movePostsCarousel(1));
+setPostsMode(currentPostsDefaultMode());
+window.addEventListener("resize", () => {
+  if (!postsModeManuallySet) setPostsMode(currentPostsDefaultMode());
+  else if (postsCarouselControls) postsCarouselControls.hidden = postsMode !== "carousel" || window.matchMedia("(max-width: 720px)").matches;
+});
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) {
+    window.clearInterval(postsSlideTimer);
+  } else if (activePage === "posts") {
+    loadPosts(true);
+    restartPostsSlideTimer();
+  }
+});
+
+// Admin post publisher. Uploaded media is saved to the same R2-backed media route as CMS images.
+let adminPosts = [];
+let pendingAdminPostImage = null;
+async function loadAdminPosts() {
+  const list = $("#adminPostList");
+  if (!list) return;
+  try {
+    const response = await fetch("/api/portfolio/posts", {
+      credentials: "same-origin", cache: "no-store", headers: { Accept: "application/json" }
+    });
+    if (!response.ok) throw new Error("Published posts could not be loaded.");
+    const data = await response.json();
+    adminPosts = Array.isArray(data.posts) ? data.posts : [];
+    renderAdminPosts();
+  } catch (error) {
+    list.replaceChildren(makePostNode("p", "admin-post-list-empty", error.message || "Posts could not be loaded."));
+  }
+}
+function renderAdminPosts() {
+  const list = $("#adminPostList");
+  const count = $("#adminPostCount");
+  if (!list) return;
+  if (count) count.textContent = adminPosts.length + (adminPosts.length === 1 ? " post" : " posts");
+  list.replaceChildren();
+  if (!adminPosts.length) {
+    list.appendChild(makePostNode("p", "admin-post-list-empty", "No posts published yet. Add your first post above."));
+    return;
+  }
+  adminPosts.forEach(post => {
+    const row = makePostNode("article", "admin-post-row");
+    const image = document.createElement("img");
+    image.src = post.image;
+    image.alt = "";
+    image.loading = "lazy";
+    const content = makePostNode("div", "admin-post-row-copy");
+    content.append(makePostNode("strong", "", post.title), makePostNode("small", "", postDate(post.createdAt)));
+    const actions = makePostNode("div", "admin-post-row-actions");
+    const edit = makePostNode("button", "", "Edit");
+    edit.type = "button";
+    edit.dataset.adminPostEdit = post.id;
+    const remove = makePostNode("button", "is-danger", "Delete");
+    remove.type = "button";
+    remove.dataset.adminPostDelete = post.id;
+    actions.append(edit, remove);
+    row.append(image, content, actions);
+    list.appendChild(row);
+  });
+}
+function resetAdminPostForm() {
+  const form = $("#adminPostForm");
+  if (form) form.reset();
+  if ($("#adminPostId")) $("#adminPostId").value = "";
+  pendingAdminPostImage = null;
+  if ($("#adminPostFormMessage")) $("#adminPostFormMessage").textContent = "";
+  if ($("#adminPostPublish")) $("#adminPostPublish").querySelector("span").textContent = "PUBLISH POST";
+}
+function editAdminPost(postId) {
+  const post = adminPosts.find(item => item.id === postId);
+  if (!post) return;
+  $("#adminPostId").value = post.id;
+  $("#adminPostTitle").value = post.title || "";
+  $("#adminPostCaption").value = post.caption || "";
+  $("#adminPostLocation").value = post.location || "";
+  $("#adminPostImage").value = post.image || "";
+  pendingAdminPostImage = null;
+  $("#adminPostPublish").querySelector("span").textContent = "SAVE POST";
+  $("#adminPostFormMessage").textContent = "Editing: " + post.title;
+  $("#adminPostForm").scrollIntoView({ behavior: "smooth", block: "nearest" });
+}
+async function uploadPostPhoto(file) {
+  const dataUrl = await new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result || ""));
+    reader.onerror = () => reject(new Error("The selected image could not be read."));
+    reader.readAsDataURL(file);
+  });
+  const response = await fetch("/api/portfolio/media/upload", {
+    method: "POST", credentials: "same-origin", cache: "no-store",
+    headers: { "Content-Type": "application/json", Accept: "application/json" },
+    body: JSON.stringify({ name: file.name, contentType: file.type, data: dataUrl.split(",")[1] })
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok || !data.url) throw new Error(data.error || "Photo upload failed.");
+  return data.url;
+}
+$("#adminPostImageFile")?.addEventListener("change", event => {
+  const file = event.target.files && event.target.files[0];
+  if (!file) return;
+  if (!["image/jpeg", "image/png", "image/webp"].includes(file.type) || file.size > 5 * 1024 * 1024) {
+    $("#adminPostFormMessage").textContent = "Choose a JPG, PNG or WebP image under 5 MB.";
+    event.target.value = "";
+    return;
+  }
+  pendingAdminPostImage = file;
+  $("#adminPostFormMessage").textContent = "Ready to upload: " + file.name;
+});
+$("#adminPostReset")?.addEventListener("click", resetAdminPostForm);
+$("#adminPostForm")?.addEventListener("submit", async event => {
+  event.preventDefault();
+  const button = $("#adminPostPublish");
+  const message = $("#adminPostFormMessage");
+  button.disabled = true;
+  try {
+    let image = $("#adminPostImage").value.trim();
+    if (pendingAdminPostImage) {
+      if (message) message.textContent = "Uploading post photo…";
+      image = await uploadPostPhoto(pendingAdminPostImage);
+      $("#adminPostImage").value = image;
+      pendingAdminPostImage = null;
+    }
+    const payload = {
+      id: $("#adminPostId").value.trim(),
+      title: $("#adminPostTitle").value.trim(),
+      caption: $("#adminPostCaption").value.trim(),
+      location: $("#adminPostLocation").value.trim(),
+      image
+    };
+    if (message) message.textContent = "Publishing post…";
+    const response = await fetch("/api/portfolio/posts", {
+      method: "POST", credentials: "same-origin", cache: "no-store",
+      headers: { "Content-Type": "application/json", Accept: "application/json" },
+      body: JSON.stringify(payload)
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(data.error || "Post could not be published.");
+    adminPosts = Array.isArray(data.posts) ? data.posts : adminPosts;
+    renderAdminPosts();
+    resetAdminPostForm();
+    await loadPosts(true);
+    if (message) message.textContent = "Post published.";
+    showToast("Post published.");
+  } catch (error) {
+    if (message) message.textContent = error.message || "Post could not be published.";
+  } finally {
+    button.disabled = false;
+  }
+});
+$("#adminPostList")?.addEventListener("click", async event => {
+  const edit = event.target.closest("[data-admin-post-edit]");
+  if (edit) {
+    editAdminPost(edit.dataset.adminPostEdit);
+    return;
+  }
+  const remove = event.target.closest("[data-admin-post-delete]");
+  if (!remove) return;
+  const post = adminPosts.find(item => item.id === remove.dataset.adminPostDelete);
+  if (!post || !window.confirm("Delete this published post and its comments?")) return;
+  remove.disabled = true;
+  try {
+    const response = await fetch("/api/portfolio/posts/" + encodeURIComponent(post.id), {
+      method: "DELETE", credentials: "same-origin", cache: "no-store",
+      headers: { Accept: "application/json" }
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(data.error || "Post could not be deleted.");
+    adminPosts = Array.isArray(data.posts) ? data.posts : adminPosts.filter(item => item.id !== post.id);
+    portfolioPosts = portfolioPosts.filter(item => item.id !== post.id);
+    postsRenderIds = "";
+    renderPosts();
+    renderAdminPosts();
+    showToast("Post deleted.");
+  } catch (error) {
+    showToast(error.message || "Post could not be deleted.");
+  } finally {
+    remove.disabled = false;
   }
 });
 

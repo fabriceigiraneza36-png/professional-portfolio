@@ -830,3 +830,129 @@ body.has-fish-cursor,body.has-fish-cursor a,body.has-fish-cursor button{cursor:a
   .slideshow-modal,.pg.on{animation:none!important}
   .typewriter-block p.is-typing::after{animation:none;opacity:1}
 }
+
+
+/* Fabrice's posts page — Instagram-inspired, borderless and responsive. */
+.pg[data-page="posts"]{align-items:stretch;justify-content:flex-start;padding-top:clamp(56px,6vw,84px);padding-bottom:70px}
+.posts-shell{width:min(1280px,100%);margin:0 auto}
+.posts-heading{max-width:700px;margin:0 auto 28px;text-align:center}
+.posts-heading .eyebrow{justify-content:center}
+.posts-heading .section-title{margin-bottom:12px;font-size:clamp(2.2rem,5vw,4.3rem);line-height:1.08;letter-spacing:-.045em}
+.posts-intro{margin:0;color:rgba(255,255,255,.58);font-size:13px;line-height:1.75}
+.posts-toolbar{display:flex;align-items:center;justify-content:space-between;gap:14px;max-width:1120px;margin:0 auto 9px;padding:0 3px}
+.posts-status{font-size:10px;letter-spacing:.1em;color:rgba(255,255,255,.42)}
+.posts-mode-toggle{width:31px;height:31px;display:grid;place-items:center;border:0;background:transparent;color:rgba(255,255,255,.42);opacity:.55;font-size:12px;cursor:pointer;transition:opacity .2s ease,color .2s ease,transform .2s ease}
+.posts-mode-toggle:hover{opacity:1;color:var(--peach);transform:scale(1.08)}
+.posts-carousel-controls{display:flex;align-items:center;justify-content:flex-end;gap:12px;max-width:1120px;margin:0 auto 8px}
+.posts-carousel-controls[hidden]{display:none}
+.posts-carousel-controls button{width:34px;height:34px;border:0;border-radius:50%;background:rgba(255,255,255,.06);color:#f4f1e9;display:grid;place-items:center;cursor:pointer;transition:background .2s ease,transform .2s ease}
+.posts-carousel-controls button:hover{background:rgba(240,215,178,.16);transform:scale(1.08)}
+.posts-carousel-controls span{min-width:54px;text-align:center;font-size:9px;letter-spacing:.1em;color:rgba(255,255,255,.48);font-variant-numeric:tabular-nums}
+.posts-feed{width:100%;max-width:1120px;margin:0 auto;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:26px 23px;align-items:start;overflow:visible}
+.posts-feed[hidden]{display:none}
+.post-card{min-width:0;overflow:hidden;background:linear-gradient(155deg,rgba(23,30,24,.88),rgba(8,10,9,.96));border:0!important;outline:0!important;box-shadow:0 20px 55px rgba(0,0,0,.18);opacity:1;transform:scale(1);transition:transform .55s cubic-bezier(.2,.75,.2,1),opacity .4s ease,box-shadow .45s ease}
+.post-card-header{min-height:54px;padding:10px 12px;display:flex;align-items:center;gap:10px}
+.post-avatar{width:34px;height:34px;flex:0 0 auto;border-radius:50%;display:grid;place-items:center;background:linear-gradient(145deg,#365a40,#142519);color:#e2efdf;font-family:var(--serif);font-size:13px;box-shadow:0 0 0 1px rgba(255,255,255,.14)}
+.post-identity{display:flex;flex:1;min-width:0;flex-direction:column;gap:3px}
+.post-author{font-size:11px;font-weight:650;letter-spacing:.01em;color:rgba(255,255,255,.92)}
+.post-date{font-size:9px;color:rgba(255,255,255,.42)}
+.post-mark{width:24px;height:24px;border-radius:50%;display:grid;place-items:center;color:rgba(255,255,255,.52);font-family:var(--serif);font-size:9px}
+.post-media{position:relative;width:100%;aspect-ratio:4/4.65;overflow:hidden;background:#111712;border:0;outline:0}
+.post-media img{display:block;width:100%;height:100%;object-fit:cover;transition:transform .9s cubic-bezier(.2,.75,.2,1),filter .6s ease}
+.post-card:hover .post-media img{transform:scale(1.025);filter:saturate(1.06)}
+.post-actions{display:flex;align-items:center;gap:14px;padding:13px 13px 4px}
+.post-action{display:inline-flex;align-items:center;gap:6px;border:0;background:transparent;color:rgba(255,255,255,.78);font-size:13px;cursor:pointer;padding:3px 0;transition:color .2s ease,transform .2s ease}
+.post-action:hover{color:#fff;transform:translateY(-1px)}
+.post-action.is-liked{color:#f07878}
+.post-action.is-liked i{font-weight:900}
+.post-action-count{font-size:10px;font-variant-numeric:tabular-nums;color:rgba(255,255,255,.67)}
+.post-view-count{margin-left:auto;display:flex;align-items:center;gap:6px;color:rgba(255,255,255,.43);font-size:11px}
+.post-view-count span{font-size:10px;font-variant-numeric:tabular-nums}
+.post-caption{padding:8px 13px 4px;color:rgba(255,255,255,.72);font-size:11px;line-height:1.65;overflow-wrap:anywhere}
+.post-caption strong{display:block;color:rgba(255,255,255,.95);font-size:11px;font-weight:650;margin-bottom:3px}
+.post-caption p{margin:2px 0 4px;white-space:pre-wrap}
+.post-location{display:inline-flex;align-items:center;gap:5px;margin-top:3px;color:rgba(240,215,178,.64);font-size:9px}
+.post-location i{font-size:9px}
+.post-comments{display:flex;flex-direction:column;gap:5px;padding:6px 13px 3px}
+.post-comment{margin:0;color:rgba(255,255,255,.57);font-size:10px;line-height:1.5;overflow-wrap:anywhere}
+.post-comment strong{color:rgba(255,255,255,.88);font-weight:650;margin-right:4px}
+.post-no-comments,.post-more-comments{margin:0;color:rgba(255,255,255,.34);font-size:9px}
+.post-comment-form{display:flex;align-items:center;gap:7px;padding:9px 12px 12px;border:0}
+.post-comment-form input{min-width:0;width:78px;flex:1;border:0;border-bottom:1px solid rgba(255,255,255,.13);border-radius:0;padding:8px 2px;background:transparent;color:#fff;font-size:10px;outline:0}
+.post-comment-form input[name="comment"]{flex:2}
+.post-comment-form input::placeholder{color:rgba(255,255,255,.34)}
+.post-comment-form input:focus{border-bottom-color:rgba(240,215,178,.58)}
+.post-comment-send{border:0;background:transparent;color:#c6d8c5;font-size:10px;font-weight:650;padding:8px 2px;cursor:pointer}
+.posts-loading{min-height:260px;grid-column:1/-1;display:flex;align-items:center;justify-content:center;gap:13px;color:rgba(255,255,255,.48);font-family:var(--serif);font-size:17px}
+.posts-loading-mark{width:20px;height:20px;border-radius:50%;border:1px solid rgba(255,255,255,.18);border-top-color:var(--peach);animation:spin .9s linear infinite}
+.posts-loading-error{grid-column:1/-1;text-align:center;padding:55px 12px;color:rgba(255,255,255,.55);font-size:12px}
+.posts-empty{max-width:470px;margin:35px auto 20px;text-align:center;padding:25px 15px}
+.posts-empty[hidden]{display:none}
+.posts-empty-mark{width:52px;height:52px;border-radius:50%;display:grid;place-items:center;margin:0 auto 15px;color:var(--peach);background:rgba(255,255,255,.045);font-size:19px}
+.posts-empty h3{margin:0 0 8px;font-family:var(--serif);font-size:25px;font-weight:400}
+.posts-empty p{margin:0;color:rgba(255,255,255,.45);font-size:11px}
+.posts-next-step{display:flex;align-items:center;justify-content:center;gap:20px;flex-wrap:wrap;margin:39px auto 0;text-align:center}
+.posts-next-step>span{font-size:8px;letter-spacing:.17em;color:rgba(255,255,255,.36)}
+.posts-next-step .btn{min-height:42px}
+.posts-feed[data-mode="carousel"]{display:flex;align-items:stretch;gap:clamp(18px,3vw,36px);overflow-x:auto;overflow-y:visible;max-width:none;width:100%;padding:27px max(5vw,calc((100vw - 1120px)/2)) 38px;scroll-snap-type:x mandatory;scroll-padding-inline:calc((100vw - min(1120px,90vw))/2);scrollbar-width:none;-ms-overflow-style:none;overscroll-behavior-x:contain;touch-action:pan-x pan-y}
+.posts-feed[data-mode="carousel"]::-webkit-scrollbar{display:none}
+.posts-feed[data-mode="carousel"] .post-card{flex:0 0 clamp(285px,31vw,390px);width:clamp(285px,31vw,390px);scroll-snap-align:center;transform:scale(.9);opacity:.72;box-shadow:0 12px 30px rgba(0,0,0,.14);transform-origin:center center}
+.posts-feed[data-mode="carousel"] .post-card.is-active{transform:scale(1.035);opacity:1;z-index:2;box-shadow:0 28px 70px rgba(0,0,0,.38)}
+.posts-feed.is-dragging{cursor:grabbing;user-select:none;scroll-snap-type:none}
+.posts-feed.is-dragging .post-card{pointer-events:none}
+.admin-post-manager{margin-top:23px;padding-top:20px;border-top:1px solid rgba(255,255,255,.1);text-align:left}
+.admin-post-manager-head{display:flex;align-items:flex-end;justify-content:space-between;gap:15px;margin-bottom:15px}
+.admin-post-manager-head h3{font-family:var(--serif);font-size:25px;font-weight:400;margin:5px 0}
+.admin-post-manager-head p{margin:0;color:rgba(255,255,255,.43);font-size:10px;line-height:1.5}
+.admin-post-count{color:rgba(240,215,178,.72);font-size:10px;white-space:nowrap}
+.admin-post-form{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.admin-post-field{display:flex;flex-direction:column;gap:6px;min-width:0}
+.admin-post-field:nth-child(3),.admin-post-field:nth-child(4),.admin-post-upload,.admin-post-form-actions,.admin-post-form-message{grid-column:1/-1}
+.admin-post-field>span{font-size:9px;color:rgba(255,255,255,.58);letter-spacing:.06em}
+.admin-post-field input,.admin-post-field textarea{width:100%;min-width:0;border:1px solid rgba(255,255,255,.14);border-radius:3px;background:#050806;color:#fff;padding:10px;font-size:11px;resize:vertical}
+.admin-post-upload{min-height:48px;display:flex;align-items:center;gap:9px;padding:9px 11px;border:1px dashed rgba(255,255,255,.17);border-radius:3px;color:rgba(240,215,178,.84);font-size:11px;cursor:pointer;position:relative}
+.admin-post-upload small{margin-left:auto;color:rgba(255,255,255,.38);font-size:8px}
+.admin-post-upload input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+.admin-post-form-actions{display:flex;gap:9px;align-items:center}
+.admin-post-form-actions .ap-sv{flex:1;margin:0}
+.admin-post-reset{height:44px;padding:0 15px;border:1px solid rgba(255,255,255,.13);background:transparent;color:rgba(255,255,255,.58);font-size:9px;letter-spacing:.1em;cursor:pointer}
+.admin-post-form-message{min-height:15px;margin:0;color:rgba(240,215,178,.72);font-size:10px}
+.admin-post-list-heading{display:flex;justify-content:space-between;gap:12px;margin:17px 0 8px;color:rgba(255,255,255,.44);font-size:8px;letter-spacing:.12em}
+.admin-post-list{display:flex;flex-direction:column;gap:7px}
+.admin-post-list-empty{color:rgba(255,255,255,.4);font-size:10px;padding:9px 0}
+.admin-post-row{display:flex;align-items:center;gap:9px;padding:7px 0;border-bottom:1px solid rgba(255,255,255,.07)}
+.admin-post-row img{width:43px;height:46px;object-fit:cover;border-radius:2px;flex:0 0 auto}
+.admin-post-row-copy{display:flex;flex:1;min-width:0;flex-direction:column;gap:4px}
+.admin-post-row-copy strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:10px;color:rgba(255,255,255,.88)}
+.admin-post-row-copy small{font-size:8px;color:rgba(255,255,255,.39)}
+.admin-post-row-actions{display:flex;align-items:center;gap:7px}
+.admin-post-row-actions button{border:0;background:transparent;color:rgba(240,215,178,.8);font-size:9px;padding:6px 3px;cursor:pointer}
+.admin-post-row-actions button.is-danger{color:#dc9292}
+@media(min-width:721px){
+  .posts-feed[data-mode="gallery"] .post-card{align-self:start}
+}
+@media(max-width:1000px) and (min-width:721px){
+  .posts-feed{grid-template-columns:repeat(2,minmax(0,1fr));max-width:840px;gap:22px}
+}
+@media(max-width:720px){
+  .pg[data-page="posts"]{padding:76px 16px 65px}
+  .posts-heading{margin-bottom:19px}
+  .posts-heading .section-title{font-size:clamp(2rem,9vw,3.1rem)}
+  .posts-intro{font-size:11px;max-width:320px;margin:0 auto}
+  .posts-feed{grid-template-columns:1fr;max-width:470px;gap:22px}
+  .posts-feed[data-mode="carousel"]{width:calc(100% + 32px);margin-left:-16px;padding:23px 10vw 35px;gap:15px;scroll-padding-inline:10vw}
+  .posts-feed[data-mode="carousel"] .post-card{flex-basis:80vw;width:80vw;max-width:370px;transform:scale(.9)}
+  .posts-feed[data-mode="carousel"] .post-card.is-active{transform:scale(1.025)}
+  .posts-carousel-controls{display:none!important}
+  .posts-mode-toggle{opacity:.45}
+  .posts-next-step{margin-top:27px;gap:13px}
+  .posts-next-step>span{width:100%}
+  .post-card-header{min-height:50px}
+  .post-comment-form input{font-size:11px}
+  .admin-post-form{grid-template-columns:1fr}
+  .admin-post-field:nth-child(3),.admin-post-field:nth-child(4),.admin-post-upload,.admin-post-form-actions,.admin-post-form-message{grid-column:1}
+}
+@media(prefers-reduced-motion:reduce){
+  .post-card,.post-media img,.posts-mode-toggle,.posts-carousel-controls button{transition:none!important}
+  .posts-feed[data-mode="carousel"]{scroll-behavior:auto}
+}

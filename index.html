@@ -5,7 +5,7 @@
 <title>Portfolio | Professional Contact</title><meta name="description" content="Fabrice IGIRANEZA — entrepreneur, digital innovator and founder of Altuvera, based in Kigali, Rwanda.">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="preconnect" href="https://res.cloudinary.com">
 <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,500;0,600;0,700;1,400;1,500;1,600&display=swap" rel="stylesheet">
-<link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" rel="stylesheet"><link rel="stylesheet" href="/styles.css?v=portfolio-polish-20261226">
+<link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" rel="stylesheet"><link rel="stylesheet" href="/styles.css?v=portfolio-posts-20261226">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='32' fill='black'/%3E%3Ctext x='32' y='42' font-family='Georgia' font-size='28' text-anchor='middle' fill='white'%3EFI%3C/text%3E%3C/svg%3E">
 </head>
 <body>
@@ -37,7 +37,37 @@
 <section class="pg" id="pg-about" data-page="about" aria-hidden="true">
 <button class="backb" id="backB" type="button" data-back="true" aria-label="Go back"><svg viewBox="0 0 24 24"><use href="#icon-back"></use></svg></button>
 <div class="split-shell about-shell"><div class="portrait-panel"><div class="portrait-label"><i class="fa-solid fa-user"></i><span>FOUNDER &amp; CEO</span></div><div class="portrait-placeholder" aria-label="Portrait of Fabrice IGIRANEZA"><img class="about-portrait-image" data-cms-image="profile" data-cms-label="About portrait photograph" src="/assets/fabrice.jpg" alt="Fabrice IGIRANEZA, entrepreneur and founder of Altuvera" loading="lazy"><span class="about-portrait-shade"></span><p>FOUNDER &amp; CEO<br>ENTREPRENEUR &amp; DIGITAL INNOVATOR</p></div><svg class="panel-fish" viewBox="0 0 149 138"><use href="#fish-symbol"></use></svg></div>
-<div class="page-copy"><p class="eyebrow"><i class="fa-regular fa-user"></i> ABOUT ME</p><h2 class="section-title" data-cms-text="about.title" data-cms-label="About · Heading">My Story &amp; Background</h2><p class="copy-lead" data-cms-text="about.lead" data-cms-label="About · Lead paragraph">I am a passionate entrepreneur and digital innovator based in East Africa.</p><p data-cms-text="about.body1" data-cms-label="About · Paragraph 1">As the founder of Altuvera, I lead a team dedicated to excellence.</p><p data-cms-text="about.body2" data-cms-label="About · Paragraph 2">My journey began with deep curiosity for technology and design.</p><p data-cms-text="about.body3" data-cms-label="About · Paragraph 3">Every project is driven by purpose, precision and passion.</p><button class="btn page-cta" type="button" data-go="company"><span>VIEW MY COMPANY</span><i class="fa-solid fa-arrow-right"></i></button></div></div>
+<div class="page-copy"><p class="eyebrow"><i class="fa-regular fa-user"></i> ABOUT ME</p><h2 class="section-title" data-cms-text="about.title" data-cms-label="About · Heading">My Story &amp; Background</h2><p class="copy-lead" data-cms-text="about.lead" data-cms-label="About · Lead paragraph">I am a passionate entrepreneur and digital innovator based in East Africa.</p><p data-cms-text="about.body1" data-cms-label="About · Paragraph 1">As the founder of Altuvera, I lead a team dedicated to excellence.</p><p data-cms-text="about.body2" data-cms-label="About · Paragraph 2">My journey began with deep curiosity for technology and design.</p><p data-cms-text="about.body3" data-cms-label="About · Paragraph 3">Every project is driven by purpose, precision and passion.</p><button class="btn page-cta" type="button" data-go="posts"><span>EXPLORE MY POSTS</span><i class="fa-solid fa-arrow-right"></i></button></div></div>
+</section>
+
+
+<section class="pg" id="pg-posts" data-page="posts" aria-hidden="true">
+<button class="backb" type="button" data-back="true" aria-label="Go back"><svg viewBox="0 0 24 24"><use href="#icon-back"></use></svg></button>
+<div class="posts-shell">
+  <header class="posts-heading">
+    <p class="eyebrow"><i class="fa-regular fa-images"></i> FROM MY JOURNEY</p>
+    <h2 class="section-title">Moments, ideas &amp; experiences</h2>
+    <p class="posts-intro">A closer look at what I’m building, discovering and sharing.</p>
+  </header>
+  <div class="posts-toolbar">
+    <span id="postsStatus" class="posts-status" aria-live="polite">Loading posts…</span>
+    <button id="postsModeToggle" class="posts-mode-toggle" type="button" aria-label="Switch gallery and slideshow layout" title="Switch layout"><i class="fa-solid fa-layer-group"></i></button>
+  </div>
+  <div class="posts-carousel-controls" id="postsCarouselControls" hidden>
+    <button id="postsPrev" type="button" aria-label="Previous post"><i class="fa-solid fa-arrow-left"></i></button>
+    <span id="postsCarouselPosition">01 / 01</span>
+    <button id="postsNext" type="button" aria-label="Next post"><i class="fa-solid fa-arrow-right"></i></button>
+  </div>
+  <div id="postsFeed" class="posts-feed" data-mode="gallery" aria-live="polite" tabindex="0">
+    <div class="posts-loading"><span class="posts-loading-mark"></span><span>Gathering moments…</span></div>
+  </div>
+  <div id="postsEmpty" class="posts-empty" hidden>
+    <span class="posts-empty-mark"><i class="fa-regular fa-images"></i></span>
+    <h3>The story is still unfolding.</h3>
+    <p>New moments shared by Fabrice will appear here.</p>
+  </div>
+  <div class="posts-next-step"><span>MORE ABOUT THE WORK BEHIND THE MOMENTS</span><button class="btn" type="button" data-go="company"><span>EXPLORE MY COMPANY</span><i class="fa-solid fa-arrow-right"></i></button></div>
+</div>
 </section>
 
 <section class="pg" id="pg-company" data-page="company" aria-hidden="true">
@@ -85,8 +115,27 @@
 </main>
 
 <button class="agear" id="aGear" type="button" aria-label="Open admin panel"><i class="fa-solid fa-gear"></i></button>
-<div class="aov" id="adminOverlay" aria-hidden="true"><section class="admin-modal" role="dialog" aria-modal="true" aria-labelledby="adminTitle"><button class="admin-close" id="adminClose" type="button" aria-label="Close admin panel"><i class="fa-solid fa-xmark"></i></button><div id="adminLoginView"><div class="admin-lock"><i class="fa-solid fa-lock"></i></div><h2 id="adminTitle">Portfolio Editor</h2><p>SECURE ADMIN ACCESS</p><form id="adminForm" autocomplete="off"><input class="ap-inp" id="adminPassword" name="password" type="password" autocomplete="current-password" placeholder="Enter admin password" aria-label="Password" required><button class="ap-sv" id="lgBtn" type="submit"><i class="fa-solid fa-unlock-keyhole"></i><span>UNLOCK EDITOR</span></button><p class="admin-error" id="adminError" aria-live="polite"></p></form></div><div id="adminEditorView" hidden><div class="admin-editor-heading"><span class="admin-editor-kicker">ALTUVERA · CONTENT MANAGEMENT</span><h2>Portfolio editor</h2><p>Update the text and image sources used across the portfolio.</p></div><div class="admin-editor-scroll" id="adminEditorFields"></div><p class="admin-editor-message" id="adminEditorMessage" aria-live="polite"></p><div class="admin-editor-actions"><button class="ap-sv" id="adminSave" type="button"><i class="fa-solid fa-floppy-disk"></i><span>SAVE CHANGES</span></button><button class="admin-logout" id="adminLogout" type="button">Sign out</button></div></div></section></div>
+<div class="aov" id="adminOverlay" aria-hidden="true"><section class="admin-modal" role="dialog" aria-modal="true" aria-labelledby="adminTitle"><button class="admin-close" id="adminClose" type="button" aria-label="Close admin panel"><i class="fa-solid fa-xmark"></i></button><div id="adminLoginView"><div class="admin-lock"><i class="fa-solid fa-lock"></i></div><h2 id="adminTitle">Portfolio Editor</h2><p>SECURE ADMIN ACCESS</p><form id="adminForm" autocomplete="off"><input class="ap-inp" id="adminPassword" name="password" type="password" autocomplete="current-password" placeholder="Enter admin password" aria-label="Password" required><button class="ap-sv" id="lgBtn" type="submit"><i class="fa-solid fa-unlock-keyhole"></i><span>UNLOCK EDITOR</span></button><p class="admin-error" id="adminError" aria-live="polite"></p></form></div><div id="adminEditorView" hidden><div class="admin-editor-heading"><span class="admin-editor-kicker">ALTUVERA · CONTENT MANAGEMENT</span><h2>Portfolio editor</h2><p>Update the text and image sources used across the portfolio.</p></div><div class="admin-editor-scroll" id="adminEditorFields"></div>
+<section class="admin-post-manager" aria-labelledby="adminPostsTitle">
+  <div class="admin-post-manager-head">
+    <div><span class="admin-editor-kicker">PUBLISH &amp; MANAGE</span><h3 id="adminPostsTitle">Your posts</h3><p>Publish photos and manage the live feed.</p></div>
+    <span class="admin-post-count" id="adminPostCount">0 posts</span>
+  </div>
+  <form id="adminPostForm" class="admin-post-form">
+    <input id="adminPostId" type="hidden">
+    <label class="admin-post-field"><span>Post title</span><input id="adminPostTitle" maxlength="100" required placeholder="A short title for this moment"></label>
+    <label class="admin-post-field"><span>Caption</span><textarea id="adminPostCaption" rows="3" maxlength="1200" placeholder="Write a caption…"></textarea></label>
+    <label class="admin-post-field"><span>Location (optional)</span><input id="adminPostLocation" maxlength="90" placeholder="Kigali, Rwanda"></label>
+    <label class="admin-post-field"><span>Image URL</span><input id="adminPostImage" type="url" maxlength="2048" placeholder="https://… or upload an image"></label>
+    <label class="admin-post-upload"><i class="fa-solid fa-cloud-arrow-up"></i><span>Choose a photo</span><small>JPG, PNG or WebP · max 5 MB</small><input id="adminPostImageFile" type="file" accept="image/jpeg,image/png,image/webp"></label>
+    <div class="admin-post-form-actions"><button class="ap-sv" id="adminPostPublish" type="submit"><i class="fa-solid fa-paper-plane"></i><span>PUBLISH POST</span></button><button class="admin-post-reset" id="adminPostReset" type="button">CLEAR</button></div>
+    <p id="adminPostFormMessage" class="admin-post-form-message" aria-live="polite"></p>
+  </form>
+  <div class="admin-post-list-heading"><span>Published posts</span><span>EDIT OR REMOVE</span></div>
+  <div id="adminPostList" class="admin-post-list"><p class="admin-post-list-empty">Loading published posts…</p></div>
+</section>
+<p class="admin-editor-message" id="adminEditorMessage" aria-live="polite"></p><div class="admin-editor-actions"><button class="ap-sv" id="adminSave" type="button"><i class="fa-solid fa-floppy-disk"></i><span>SAVE CHANGES</span></button><button class="admin-logout" id="adminLogout" type="button">Sign out</button></div></div></section></div>
 <div class="toast" id="toast" role="status" aria-live="polite">Copied ✓</div>
 <div class="slideshow-overlay" id="dailySlideshow" aria-hidden="true"><section class="slideshow-modal" role="dialog" aria-modal="true" aria-labelledby="slideshowTitle"><button class="slideshow-close" id="slideshowClose" type="button" aria-label="Close slideshow"><i class="fa-solid fa-xmark"></i></button><header class="slideshow-heading"><span>ALTUVERA · DAILY CAPTURES</span><h2 id="slideshowTitle">A window into the journey</h2><p id="slideshowMeta">Daily and page captures</p></header><div class="slideshow-stage" id="slideshowStage"><div class="slideshow-empty" id="slideshowEmpty">Loading Altuvera captures…</div><img id="slideshowImage" alt="Altuvera website screenshot" hidden></div><div class="slideshow-controls"><button id="slidePrev" type="button" aria-label="Previous screenshot"><i class="fa-solid fa-arrow-left"></i></button><span id="slideCounter">0 / 0</span><button id="slideNext" type="button" aria-label="Next screenshot"><i class="fa-solid fa-arrow-right"></i></button></div></section></div>
-<script src="/script.js?v=portfolio-polish-20261226" defer></script>
+<script src="/script.js?v=portfolio-posts-20261226" defer></script>
 </body></html>

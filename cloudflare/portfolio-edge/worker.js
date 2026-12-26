@@ -961,6 +961,196 @@ async function portfolioMediaUploadRoute(request, env, incoming) {
   return adminJson({ uploaded: true, url: PUBLIC_SHOTS + "/" + objectKey });
 }
 
+
+
+const PORTFOLIO_POSTS_KEY = "portfolio/posts/posts.json";
+const POST_COMMENT_LIMIT = 250;
+const POST_VISITOR_LIMIT = 50000;
+
+function cleanPostText(value, maxLength) {
+  return String(value || "").replace(/[\u0000-\u001f\u007f]/g, " ").replace(/\s+/g, " ").trim().slice(0, maxLength);
+}
+function normalizePostsStore(value) {
+  const store = value && typeof value === "object" && Array.isArray(value.posts) ? value : { version: 1, posts: [] };
+  store.posts = store.posts.filter(post => post && typeof post.id === "string").map(post => {
+    post.likedBy = Array.isArray(post.likedBy) ? post.likedBy.slice(-POST_VISITOR_LIMIT) : [];
+    post.viewedBy = Array.isArray(post.viewedBy) ? post.viewedBy.slice(-POST_VISITOR_LIMIT) : [];
+    post.comments = Array.isArray(post.comments) ? post.comments.slice(-POST_COMMENT_LIMIT) : [];
+    post.likes = post.likedBy.length;
+    post.views = post.viewedBy.length;
+    return post;
+  });
+  return store;
+}
+async function readPostsStore(env) {
+  const object = await env.PORTFOLIO_SHOTS.get(PORTFOLIO_POSTS_KEY);
+  if (!object) return { object: null, store: { version: 1, posts: [] } };
+  try {
+    const store = normalizePostsStore(JSON.parse(await object.text()));
+    return { object, store };
+  } catch (error) {
+    console.error("Portfolio posts data could not be parsed:", error);
+    return { object, store: { version: 1, posts: [] } };
+  }
+}
+async function mutatePostsStore(env, mutation) {
+  for (let attempt = 0; attempt < 5; attempt += 1) {
+    const current = await readPostsStore(env);
+    const result = mutation(current.store);
+    const options = {
+      httpMetadata: { contentType: "application/json", cacheControl: "no-store" },
+      onlyIf: current.object ? { etagMatches: current.object.etag } : { etagDoesNotMatch: "*" }
+    };
+    const written = await env.PORTFOLIO_SHOTS.put(PORTFOLIO_POSTS_KEY, JSON.stringify(current.store), options);
+    if (written) return result;
+  }
+  throw new Error("The post feed changed while saving. Please try again.");
+}
+async function hashPostVisitor(value) {
+  const bytes = new TextEncoder().encode(String(value || ""));
+  const digest = await crypto.subtle.digest("SHA-256", bytes);
+  return Array.from(new Uint8Array(digest)).map(byte => byte.toString(16).padStart(2, "0")).join("");
+}
+function toPublicPost(post, viewerHash) {
+  return {
+    id: post.id,
+    title: post.title,
+    caption: post.caption,
+    location: post.location,
+    image: post.image,
+    alt: post.alt,
+    createdAt: post.createdAt,
+    updatedAt: post.updatedAt,
+    likes: Array.isArray(post.likedBy) ? post.likedBy.length : 0,
+    views: Array.isArray(post.viewedBy) ? post.viewedBy.length : 0,
+    likedByMe: Boolean(viewerHash && Array.isArray(post.likedBy) && post.likedBy.includes(viewerHash)),
+    comments: Array.isArray(post.comments) ? post.comments : []
+  };
+}
+function sortedPublicPosts(store, viewerHash) {
+  return store.posts.slice().sort((a, b) =>
+    String(b.createdAt || "").localeCompare(String(a.createdAt || ""))
+  ).map(post => toPublicPost(post, viewerHash));
+}
+function validPostVisitor(value) {
+  return typeof value === "string" && /^[a-zA-Z0-9_-]{8,100}$/.test(value);
+}
+async function portfolioPostsRoute(request, env, incoming) {
+  const match = incoming.pathname.match(/^\/api\/portfolio\/posts(?:\/([a-zA-Z0-9_-]{8,80})(?:\/(like|view|comments))?)?$/);
+  if (!match) return adminJson({ error: "Post not found." }, 404);
+  const postId = match[1] || "";
+  const action = match[2] || "";
+  const baseRoute = !postId;
+  if (request.method === "GET" && baseRoute) {
+    const url = new URL(request.url);
+    const identity = url.searchParams.get("viewerId") || "";
+    const viewerHash = validPostVisitor(identity) ? await hashPostVisitor(identity) : "";
+    const current = await readPostsStore(env);
+    return adminJson({ posts: sortedPublicPosts(current.store, viewerHash), updatedAt: new Date().toISOString() });
+  }
+  if (!isSamePortfolioOrigin(request, incoming)) return adminJson({ error: "Origin not allowed." }, 403);
+  if ((request.method === "POST" && baseRoute) || (request.method === "DELETE" && postId && !action)) {
+    if (!(await isAdminRequest(request, env))) return adminJson({ error: "Admin session expired. Sign in again." }, 401);
+    if (request.method === "DELETE") {
+      try {
+        const store = await mutatePostsStore(env, current => {
+          current.posts = current.posts.filter(post => post.id !== postId);
+          return true;
+        });
+        const latest = await readPostsStore(env);
+        return adminJson({ deleted: true, posts: sortedPublicPosts(latest.store, "") });
+      } catch (error) {
+        return adminJson({ error: "Post deletion failed. Please try again." }, 500);
+      }
+    }
+    let body;
+    try { body = await request.json(); } catch { return adminJson({ error: "Invalid post content." }, 400); }
+    const title = cleanPostText(body && body.title, 100);
+    const caption = cleanPostText(body && body.caption, 1200);
+    const location = cleanPostText(body && body.location, 90);
+    const image = String(body && body.image || "").trim();
+    const id = String(body && body.id || "");
+    if (!title) return adminJson({ error: "Add a title before publishing." }, 400);
+    if (!validCmsImageUrl(image)) return adminJson({ error: "Choose a valid HTTPS image or upload a photo." }, 400);
+    let savedPost;
+    try {
+      await mutatePostsStore(env, current => {
+        const existing = id ? current.posts.find(post => post.id === id) : null;
+        if (id && !existing) throw new Error("Post not found.");
+        if (existing) {
+          existing.title = title;
+          existing.caption = caption;
+          existing.location = location;
+          existing.image = image;
+          existing.alt = title;
+          existing.updatedAt = new Date().toISOString();
+          savedPost = existing;
+        } else {
+          const now = new Date().toISOString();
+          savedPost = {
+            id: crypto.randomUUID(),
+            title,
+            caption,
+            location,
+            image,
+            alt: title,
+            createdAt: now,
+            updatedAt: now,
+            likedBy: [],
+            viewedBy: [],
+            comments: []
+          };
+          current.posts.push(savedPost);
+        }
+        return true;
+      });
+      const latest = await readPostsStore(env);
+      return adminJson({ saved: true, post: toPublicPost(savedPost, ""), posts: sortedPublicPosts(latest.store, "") });
+    } catch (error) {
+      return adminJson({ error: error.message === "Post not found." ? error.message : "Post could not be saved. Please try again." }, 500);
+    }
+  }
+  if (request.method !== "POST" || !postId || !action) return adminJson({ error: "Method not allowed." }, 405);
+  let body;
+  try { body = await request.json(); } catch { return adminJson({ error: "Invalid post action." }, 400); }
+  const identity = String(body && body.visitorId || "");
+  if (!validPostVisitor(identity)) return adminJson({ error: "Refresh the page and try again." }, 400);
+  const visitorHash = await hashPostVisitor(identity);
+  let updatedPost;
+  try {
+    await mutatePostsStore(env, current => {
+      const post = current.posts.find(item => item.id === postId);
+      if (!post) throw new Error("Post not found.");
+      post.likedBy = Array.isArray(post.likedBy) ? post.likedBy : [];
+      post.viewedBy = Array.isArray(post.viewedBy) ? post.viewedBy : [];
+      post.comments = Array.isArray(post.comments) ? post.comments : [];
+      if (action === "like") {
+        const likedIndex = post.likedBy.indexOf(visitorHash);
+        if (likedIndex >= 0) post.likedBy.splice(likedIndex, 1);
+        else if (post.likedBy.length < POST_VISITOR_LIMIT) post.likedBy.push(visitorHash);
+      } else if (action === "view") {
+        if (!post.viewedBy.includes(visitorHash) && post.viewedBy.length < POST_VISITOR_LIMIT) post.viewedBy.push(visitorHash);
+      } else if (action === "comments") {
+        const name = cleanPostText(body && body.name, 32) || "Visitor";
+        const commentText = cleanPostText(body && body.text, 500);
+        if (!commentText) throw new Error("Write a comment before posting.");
+        post.comments.push({ id: crypto.randomUUID(), name, text: commentText, createdAt: new Date().toISOString() });
+        if (post.comments.length > POST_COMMENT_LIMIT) post.comments.splice(0, post.comments.length - POST_COMMENT_LIMIT);
+      }
+      post.likes = post.likedBy.length;
+      post.views = post.viewedBy.length;
+      post.updatedAt = new Date().toISOString();
+      updatedPost = post;
+      return true;
+    });
+    const latest = await readPostsStore(env);
+    const finalPost = latest.store.posts.find(post => post.id === postId);
+    return adminJson({ post: toPublicPost(finalPost || updatedPost, visitorHash) });
+  } catch (error) {
+    return adminJson({ error: error.message === "Post not found." ? error.message : "This post action could not be saved. Please try again." }, error.message === "Post not found." ? 404 : 400);
+  }
+}
+
 export default {
   async scheduled(controller, env, ctx) {
     const scheduledTime = controller && controller.scheduledTime ? controller.scheduledTime : Date.now();
@@ -983,6 +1173,10 @@ export default {
 
     if (incoming.pathname === "/api/portfolio/media/upload") {
       return portfolioMediaUploadRoute(request, env, incoming);
+    }
+
+    if (incoming.pathname.startsWith("/api/portfolio/posts")) {
+      return portfolioPostsRoute(request, env, incoming);
     }
 
     if (incoming.pathname === "/api/visitor-location" && request.method === "GET") {
