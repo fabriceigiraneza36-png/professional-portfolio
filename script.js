@@ -526,7 +526,7 @@ function revealPhrase(node, phrase, lineIndex) {
   const fragment = document.createDocumentFragment();
   const lines = taglineSets[taglineIndex] || [];
   const letterDelay = 24;
-  const lineGap = 190;
+  const lineGap = 640;
   const previousLineDelay = lines
     .slice(0, lineIndex)
     .reduce((total, line) => total + Array.from(line).length * letterDelay + lineGap, 0);
