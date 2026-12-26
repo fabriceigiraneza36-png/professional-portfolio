@@ -731,6 +731,10 @@ async function startWorkshotRefresh(request, env, incoming) {
   }
 }
 
+// Host-only session cookie: Secure + Path=/ are required by the __Host- prefix.
+const ADMIN_COOKIE = "__Host-portfolio_admin";
+const ADMIN_SESSION_SECONDS = 12 * 60 * 60;
+
 const PORTFOLIO_CONTENT_KEY = "portfolio/cms/site-content.json";
 
 function base64UrlEncode(value) {
