@@ -10,12 +10,28 @@ let pendingAdminPostImage = null;
 let pendingAdminPostPreviewUrl = "";
 let adminPostPreviewToken = 0;
 let adminPostPreviewTimer = 0;
+let adminPostPublishInFlight = false;
 const $ = (selector, root = document) => root.querySelector(selector);
 const selectorAll = (selector, root = document) => Array.from(root.querySelectorAll(selector));
 
 // Stop accidental native navigation even if the publisher's async handler is unavailable.
+// Use delegated handlers so the publisher remains connected even if editor content is
+// re-rendered. Native URL validation is disabled on the form; this handler always
+// reports a visible, specific result instead of silently blocking submission.
 document.addEventListener("submit", event => {
-  if (event.target && event.target.id === "adminPostForm") event.preventDefault();
+  const form = event.target;
+  if (!form || form.id !== "adminPostForm") return;
+  event.preventDefault();
+  void handleAdminPostSubmit(event);
+}, true);
+document.addEventListener("click", event => {
+  const target = event.target;
+  const button = target && typeof target.closest === "function"
+    ? target.closest("#adminPostPublish")
+    : null;
+  if (!button) return;
+  event.preventDefault();
+  void handleAdminPostSubmit(event);
 }, true);
 
 
@@ -1841,11 +1857,12 @@ $("#adminPostImageFile")?.addEventListener("change", event => {
 });
 $("#adminPostReset")?.addEventListener("click", () => resetAdminPostForm());
 
-$("#adminPostForm")?.addEventListener("submit", async event => {
+async function handleAdminPostSubmit(event) {
   event.preventDefault();
   const button = $("#adminPostPublish");
   const message = $("#adminPostFormMessage");
-  if (!button || button.disabled) return;
+  if (!button || button.disabled || adminPostPublishInFlight) return;
+  adminPostPublishInFlight = true;
 
   const postId = $("#adminPostId").value.trim();
   const defaultLabel = postId ? "SAVE PHOTO" : "PUBLISH PHOTO";
@@ -1911,8 +1928,13 @@ $("#adminPostForm")?.addEventListener("submit", async event => {
       message.classList.add("is-error");
     }
     setAdminPostPublishButton(false, defaultLabel);
+  } finally {
+    adminPostPublishInFlight = false;
+    if (button.isConnected && button.disabled) {
+      setAdminPostPublishButton(false, defaultLabel);
+    }
   }
-});
+}
 $("#adminPostList")?.addEventListener("click", async event => {
   const edit = event.target.closest("[data-admin-post-edit]");
   if (edit) {

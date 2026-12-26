@@ -1520,3 +1520,260 @@ body.has-fish-cursor,body.has-fish-cursor a,body.has-fish-cursor button{cursor:a
 /* Compact photo preview in the admin post composer. */
 .admin-post-preview{width:min(100%,232px);max-width:232px;aspect-ratio:16/10;min-height:0;border-radius:14px;overflow:hidden}
 .admin-post-preview img{object-fit:cover}
+
+
+/* Editorial layout, responsive polish and deliberate micro-interactions. */
+:root{
+  --portfolio-motion:cubic-bezier(.2,.75,.2,1);
+  --portfolio-glass:rgba(17,23,19,.76);
+  --portfolio-line:rgba(255,255,255,.10);
+}
+html{scroll-behavior:smooth}
+body{overflow-x:clip;-webkit-tap-highlight-color:transparent}
+button{touch-action:manipulation}
+img{max-width:100%}
+.section-title,.hero-title,.company-name,.posts-heading h2,.admin-editor-heading h2{text-wrap:balance}
+.pg{min-height:100vh;min-height:100svh;overflow-x:clip}
+.pg.on{animation:portfolio-page-enter .62s var(--portfolio-motion) both}
+@keyframes portfolio-page-enter{
+  from{opacity:.15;transform:translate3d(0,13px,0)}
+  to{opacity:1;transform:translate3d(0,0,0)}
+}
+.btn{
+  position:relative;
+  isolation:isolate;
+  border-radius:999px;
+  transition:transform .28s var(--portfolio-motion),box-shadow .28s ease,border-color .28s ease,background .28s ease,color .28s ease;
+}
+.btn:focus-visible,.soc:focus-visible,.posts-mode-toggle:focus-visible,
+.posts-carousel-controls button:focus-visible,.admin-post-reset:focus-visible,
+.ap-sv:focus-visible,.admin-post-row-actions button:focus-visible{
+  outline:2px solid rgba(240,215,178,.9);
+  outline-offset:4px;
+}
+@media(hover:hover){
+  .btn:hover{transform:translateY(-2px);box-shadow:0 12px 28px rgba(0,0,0,.2)}
+  .contact-card:hover{transform:translateY(-3px);border-color:rgba(240,215,178,.36)}
+  .soc:hover{transform:translateY(-3px) scale(1.04)}
+}
+
+/* Posts become an editorial mosaic on wide screens and a clean single-column
+   reading flow on phones. The carousel mode remains independently available. */
+.pg[data-page="posts"]{
+  padding-top:clamp(58px,7vw,94px);
+  padding-bottom:clamp(44px,6vw,82px);
+}
+.posts-shell{width:min(1320px,100%);margin-inline:auto}
+.posts-heading{
+  display:grid;
+  grid-template-columns:minmax(0,1fr) minmax(230px,.48fr);
+  align-items:end;
+  gap:0 clamp(25px,5vw,76px);
+  max-width:1220px;
+  margin:0 auto clamp(24px,3vw,38px);
+  text-align:left;
+}
+.posts-heading .eyebrow{grid-column:1/-1;justify-content:flex-start;margin-bottom:14px}
+.posts-heading .section-title{
+  grid-column:1;
+  max-width:850px;
+  margin:0;
+  font-size:clamp(2.7rem,6.2vw,5.4rem);
+  line-height:.99;
+  letter-spacing:-.055em;
+}
+.posts-intro{
+  grid-column:2;
+  max-width:360px;
+  margin:0 0 5px auto;
+  color:rgba(255,255,255,.58);
+  font-size:clamp(12px,1.2vw,14px);
+  line-height:1.85;
+}
+.posts-toolbar{max-width:1220px;margin:0 auto 11px}
+.posts-status{letter-spacing:.13em;text-transform:uppercase}
+.posts-feed[data-mode="gallery"]{
+  display:grid;
+  grid-template-columns:repeat(12,minmax(0,1fr));
+  grid-auto-flow:dense;
+  align-items:start;
+  gap:clamp(13px,1.8vw,24px);
+  max-width:1220px;
+}
+.posts-feed[data-mode="gallery"] .post-card{
+  grid-column:span 3;
+  min-width:0;
+  border:1px solid var(--portfolio-line)!important;
+  border-radius:18px;
+  background:linear-gradient(155deg,rgba(24,32,26,.9),rgba(8,11,9,.98));
+  box-shadow:0 14px 42px rgba(0,0,0,.22);
+  animation:portfolio-card-enter .7s var(--portfolio-motion) both;
+  animation-delay:calc(var(--post-index,0) * 55ms);
+}
+.posts-feed[data-mode="gallery"] .post-card:nth-child(6n+1),
+.posts-feed[data-mode="gallery"] .post-card:nth-child(6n+4){grid-column:span 6}
+@keyframes portfolio-card-enter{
+  from{opacity:0;transform:translate3d(0,18px,0) scale(.985)}
+  to{opacity:1;transform:translate3d(0,0,0) scale(1)}
+}
+.posts-feed[data-mode="gallery"] .post-card:nth-child(6n+1) .post-media,
+.posts-feed[data-mode="gallery"] .post-card:nth-child(6n+4) .post-media{aspect-ratio:16/10}
+.posts-feed[data-mode="gallery"] .post-card:not(:nth-child(6n+1)):not(:nth-child(6n+4)) .post-media{aspect-ratio:4/4.8}
+.post-card{border-radius:18px;overflow:hidden}
+.post-card-header{padding:12px 14px}
+.post-media{background:linear-gradient(135deg,#17231a,#080b09);overflow:hidden}
+.post-media img{will-change:transform,opacity}
+.post-media.is-loading img{opacity:0;filter:blur(10px);transform:scale(1.045)}
+.post-media.is-loaded img{opacity:1;filter:none;animation:portfolio-image-reveal .48s ease both}
+@keyframes portfolio-image-reveal{
+  from{opacity:.35;transform:scale(1.025)}
+  to{opacity:1;transform:scale(1)}
+}
+.post-actions{padding:13px 14px 5px}
+.post-caption,.post-comments{padding-left:14px;padding-right:14px}
+.post-comment-form{padding:10px 14px 14px}
+.posts-empty{padding:clamp(26px,5vw,52px);border:1px solid rgba(255,255,255,.08);border-radius:22px;background:linear-gradient(145deg,rgba(255,255,255,.035),rgba(255,255,255,.012))}
+.posts-next-step{margin-top:clamp(28px,4vw,52px)}
+.posts-feed[data-mode="carousel"] .post-card{border-radius:20px}
+.posts-feed[data-mode="carousel"] .post-media{aspect-ratio:4/4.6}
+
+/* A clearer, touch-friendly publishing studio. */
+.admin-modal:has(.admin-post-manager){
+  width:min(850px,100%);
+  border:1px solid rgba(255,255,255,.13);
+  border-radius:24px;
+  background:linear-gradient(145deg,rgba(20,27,22,.99),rgba(5,8,6,.99));
+  box-shadow:0 28px 90px rgba(0,0,0,.5);
+}
+.admin-post-manager{
+  margin-top:22px;
+  padding:clamp(16px,2.4vw,24px);
+  border:1px solid rgba(255,255,255,.09);
+  border-radius:19px;
+  background:linear-gradient(145deg,rgba(255,255,255,.035),rgba(255,255,255,.012));
+}
+.admin-post-manager-head h3{font-size:clamp(24px,3vw,30px)}
+.admin-post-manager-head p{font-size:11px}
+.admin-post-count{padding:7px 11px;border:1px solid rgba(240,215,178,.18);border-radius:999px;background:rgba(240,215,178,.06)}
+.admin-post-form{gap:13px}
+.admin-post-field input,.admin-post-field textarea{
+  min-height:46px;
+  padding:12px 14px;
+  border:1px solid rgba(255,255,255,.13);
+  border-radius:12px;
+  background:rgba(2,5,3,.52);
+  font-size:13px;
+  transition:border-color .2s ease,box-shadow .2s ease,background .2s ease;
+}
+.admin-post-field input:focus,.admin-post-field textarea:focus{
+  outline:0;
+  border-color:rgba(240,215,178,.58);
+  background:rgba(2,5,3,.78);
+  box-shadow:0 0 0 4px rgba(240,215,178,.075);
+}
+.admin-post-upload{
+  min-height:62px;
+  flex-wrap:wrap;
+  padding:13px 15px;
+  border:1px dashed rgba(240,215,178,.26);
+  border-radius:14px;
+  background:rgba(240,215,178,.035);
+  transition:border-color .25s ease,background .25s ease,transform .25s ease;
+}
+.admin-post-upload:focus-within,.admin-post-upload:hover{
+  border-color:rgba(240,215,178,.58);
+  background:rgba(240,215,178,.07);
+}
+.admin-post-upload small{font-size:9px}
+.admin-post-preview{
+  width:min(100%,390px);
+  aspect-ratio:16/10;
+  border:1px solid rgba(255,255,255,.14);
+  border-radius:15px;
+  box-shadow:0 16px 34px rgba(0,0,0,.25);
+  animation:portfolio-card-enter .35s var(--portfolio-motion) both;
+}
+.admin-post-preview.is-loading{position:relative}
+.admin-post-preview.is-loading:after{
+  content:"";
+  position:absolute;
+  inset:0;
+  background:linear-gradient(100deg,transparent 18%,rgba(255,255,255,.1) 48%,transparent 78%);
+  transform:translateX(-100%);
+  animation:portfolio-shimmer 1.1s ease-in-out infinite;
+  pointer-events:none;
+}
+@keyframes portfolio-shimmer{to{transform:translateX(100%)}}
+.admin-post-form-actions{gap:11px}
+.admin-post-form-actions .ap-sv{min-height:48px;border-radius:999px}
+.admin-post-reset{height:48px;padding-inline:20px;border-radius:999px;transition:color .2s ease,border-color .2s ease,background .2s ease}
+.admin-post-reset:hover{color:#fff;border-color:rgba(255,255,255,.3);background:rgba(255,255,255,.045)}
+.admin-post-form-message{min-height:20px;font-size:11px;line-height:1.6;overflow-wrap:anywhere}
+.admin-post-form-message.is-error{color:#ffaaa0}
+.admin-post-form-message.is-success{color:#c3dfbd}
+.admin-post-row{padding:10px 0}
+.admin-post-row img{width:58px;height:58px;border-radius:12px}
+.admin-post-row-actions button{width:36px;height:36px;border:1px solid rgba(255,255,255,.09);border-radius:50%;background:rgba(255,255,255,.035);font-size:12px;transition:transform .2s ease,background .2s ease}
+.admin-post-row-actions button:hover{transform:translateY(-2px);background:rgba(255,255,255,.09)}
+.ap-sv.is-loading{cursor:progress;opacity:.82}
+
+/* Breakpoints: tablet mosaic, then phone-first stacked controls and safe areas. */
+@media(max-width:1000px) and (min-width:721px){
+  .posts-feed[data-mode="gallery"]{grid-template-columns:repeat(6,minmax(0,1fr));max-width:850px}
+  .posts-feed[data-mode="gallery"] .post-card{grid-column:span 3}
+  .posts-feed[data-mode="gallery"] .post-card:nth-child(6n+1),
+  .posts-feed[data-mode="gallery"] .post-card:nth-child(6n+4){grid-column:span 6}
+  .posts-heading{max-width:850px}
+  .admin-modal:has(.admin-post-manager){width:min(760px,100%)}
+}
+@media(max-width:720px){
+  .pg{padding-left:max(18px,env(safe-area-inset-left));padding-right:max(18px,env(safe-area-inset-right))}
+  .pg[data-page="posts"]{padding-top:76px;padding-bottom:max(52px,env(safe-area-inset-bottom))}
+  .posts-heading{display:block;text-align:left;margin-bottom:21px}
+  .posts-heading .eyebrow{justify-content:flex-start;margin-bottom:12px}
+  .posts-heading .section-title{font-size:clamp(2.35rem,10.5vw,3.7rem);line-height:1.02;margin-bottom:12px}
+  .posts-intro{margin:0;max-width:100%;font-size:12px;line-height:1.7}
+  .posts-toolbar{padding:0 2px}
+  .posts-feed[data-mode="gallery"]{grid-template-columns:1fr;max-width:540px;gap:18px}
+  .posts-feed[data-mode="gallery"] .post-card,
+  .posts-feed[data-mode="gallery"] .post-card:nth-child(n){grid-column:1}
+  .posts-feed[data-mode="gallery"] .post-media,
+  .posts-feed[data-mode="gallery"] .post-card:nth-child(n) .post-media{aspect-ratio:4/4.5}
+  .posts-feed[data-mode="carousel"]{width:calc(100% + 36px);margin-left:-18px;padding:22px 8vw 32px;scroll-padding-inline:8vw}
+  .posts-feed[data-mode="carousel"] .post-card{flex-basis:84vw;width:84vw;max-width:420px}
+  .posts-next-step{padding-inline:3px}
+  .admin-modal:has(.admin-post-manager){
+    width:100%;
+    max-height:calc(100svh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 16px);
+    padding:26px 16px max(20px,env(safe-area-inset-bottom));
+    border-radius:20px;
+  }
+  .admin-editor-scroll{max-height:44svh}
+  .admin-post-manager{padding:15px;margin-top:16px}
+  .admin-post-manager-head{align-items:flex-start}
+  .admin-post-manager-head p{max-width:230px}
+  .admin-post-count{font-size:9px;padding:6px 9px}
+  .admin-post-upload small{margin-left:0}
+  .admin-post-form-actions{align-items:stretch}
+  .admin-post-form-actions .ap-sv{min-width:0}
+}
+@media(min-width:520px) and (max-width:720px){
+  .posts-feed[data-mode="gallery"]{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .posts-feed[data-mode="gallery"] .post-card,
+  .posts-feed[data-mode="gallery"] .post-card:nth-child(n){grid-column:span 1}
+  .posts-feed[data-mode="gallery"] .post-card:nth-child(5n+1){grid-column:span 2}
+  .posts-feed[data-mode="gallery"] .post-card:nth-child(5n+1) .post-media{aspect-ratio:16/10}
+}
+@media(max-width:420px){
+  .admin-post-manager-head{flex-direction:column;align-items:flex-start}
+  .admin-post-count{align-self:flex-start}
+  .admin-post-form-actions{flex-direction:column}
+  .admin-post-form-actions .ap-sv,.admin-post-reset{width:100%}
+  .posts-feed[data-mode="carousel"] .post-card{flex-basis:88vw;width:88vw}
+}
+@media(prefers-reduced-motion:reduce){
+  .pg.on,.posts-feed[data-mode="gallery"] .post-card,.post-media.is-loaded img,
+  .admin-post-preview,.admin-post-preview:after{animation:none!important}
+  .btn,.post-card,.post-media img,.admin-post-upload,.admin-post-reset{transition:none!important}
+  html{scroll-behavior:auto}
+}
