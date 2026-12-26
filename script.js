@@ -5,17 +5,11 @@ const pageNames = ["hero", "about", "posts", "company", "certificates", "locatio
 let activePage = "hero";
 const pageHistory = ["hero"];
 let toastTimer = 0;
-let adminPosts = [];
+var adminPosts = [];
 let pendingAdminPostImage = null;
 let pendingAdminPostPreviewUrl = "";
 let adminPostPreviewToken = 0;
 let adminPostPreviewTimer = 0;
-const BROWSER_LOCATION_OPT_IN_KEY = "portfolio-browser-location-opt-in-v1";
-let browserLocationWatchId = null, browserLocationServerReady = false, browserLocationPending = null;
-let browserLocationLastSentAt = 0, browserLocationLastSentPoint = null;
-let adminLiveLocationMap = null, adminLiveLocationMapLibrary = null, adminLiveLocationMarker = null;
-let adminLiveLocationPollTimer = 0, adminLiveLocationPollBusy = false, adminLiveLocationMapBusy = false;
-let adminLiveLocationFollow = true, adminLiveLocationLastPoint = null, adminLiveLocationState = null;
 const $ = (selector, root = document) => root.querySelector(selector);
 const selectorAll = (selector, root = document) => Array.from(root.querySelectorAll(selector));
 
@@ -455,255 +449,6 @@ async function renderPublicLocationMap() {
 
 
 
-function locationAgeLabel(value) {
-  const timestamp = Date.parse(value || "");
-  if (!Number.isFinite(timestamp)) return "No location received yet";
-  const seconds = Math.max(0, Math.floor((Date.now() - timestamp) / 1000));
-  if (seconds < 10) return "Just updated";
-  if (seconds < 60) return seconds + " seconds ago";
-  const minutes = Math.floor(seconds / 60);
-  if (minutes < 60) return minutes + (minutes === 1 ? " minute ago" : " minutes ago");
-  const hours = Math.floor(minutes / 60);
-  return hours + (hours === 1 ? " hour ago" : " hours ago");
-}
-async function getAdminLocationTracker() {
-  const response = await fetch("/api/portfolio/location", { credentials:"same-origin", cache:"no-store", headers:{Accept:"application/json"} });
-  const data = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(data.error || "Live location could not be loaded.");
-  return data;
-}
-async function postAdminLocationAction(action, extra = {}, path = "/api/portfolio/location") {
-  const response = await fetch(path, {
-    method:"POST", credentials:"same-origin", cache:"no-store",
-    headers:{"Content-Type":"application/json",Accept:"application/json"},
-    body:JSON.stringify({action,...extra})
-  });
-  const data = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(data.error || "The location request could not be completed.");
-  return data;
-}
-function createLiveLocationMarkerElement() {
-  const element=document.createElement("div");
-  element.className="portfolio-live-location-pin";
-  element.setAttribute("role","img");
-  element.setAttribute("aria-label","Fabrice's current location");
-  element.innerHTML='<span class="portfolio-live-location-pin-pulse"></span><span class="portfolio-live-location-pin-core"></span>';
-  return element;
-}
-function createLiveLocationPopup(location) {
-  const wrapper=document.createElement("div"); wrapper.className="map-location-popup";
-  const title=document.createElement("strong"); title.textContent="Fabrice · Live location";
-  const coords=document.createElement("span"); coords.textContent=Number(location.latitude).toFixed(6)+", "+Number(location.longitude).toFixed(6);
-  const accuracy=document.createElement("span");
-  accuracy.textContent=Number.isFinite(Number(location.accuracy))?"Accuracy ±"+Math.round(Number(location.accuracy))+" m":"Location accuracy unavailable";
-  wrapper.append(title,coords,accuracy);
-  return new adminLiveLocationMapLibrary.Popup({offset:24,closeButton:true,closeOnClick:false}).setDOMContent(wrapper);
-}
-function updateAdminLiveLocationMap(location) {
-  const container=$("#adminLiveLocationMap"); if(!container) return;
-  const hasPosition=Boolean(location && Number.isFinite(Number(location.latitude)) && Number.isFinite(Number(location.longitude)));
-  const saved=getSavedProfileLocation();
-  const point=hasPosition?[Number(location.longitude),Number(location.latitude)]:[saved.lng,saved.lat];
-  if(!adminLiveLocationMap) {
-    if(adminLiveLocationMapBusy) return;
-    adminLiveLocationMapBusy=true;
-    loadLocationMapLibrary().then(mapLibrary=>{
-      adminLiveLocationMapLibrary=mapLibrary;
-      if(!container.isConnected) return;
-      adminLiveLocationMap=new mapLibrary.Map({
-        container,style:LOCATION_MAP_STYLE,center:point,zoom:hasPosition?15:5,
-        attributionControl:false,cooperativeGestures:true,dragRotate:false,pitchWithRotate:false
-      });
-      adminLiveLocationMap.addControl(new mapLibrary.NavigationControl({showCompass:false}),"top-right");
-      adminLiveLocationMap.addControl(createMapCreditControl(),"bottom-right");
-      if(hasPosition) {
-        adminLiveLocationMarker=new mapLibrary.Marker({element:createLiveLocationMarkerElement(),anchor:"center"})
-          .setLngLat(point).setPopup(createLiveLocationPopup(location)).addTo(adminLiveLocationMap);
-        adminLiveLocationLastPoint=point;
-      }
-      adminLiveLocationMap.on("load",()=>adminLiveLocationMap&&adminLiveLocationMap.resize());
-      adminLiveLocationMap.on("dragstart",()=>{adminLiveLocationFollow=false;});
-      window.setTimeout(()=>adminLiveLocationMap&&adminLiveLocationMap.resize(),250);
-    }).catch(error=>{
-      const status=$("#adminLiveLocationStatus");
-      if(status) status.textContent="The live map could not be loaded. Check your connection.";
-      console.warn("Admin live location map failed to load.",error);
-    }).finally(()=>{adminLiveLocationMapBusy=false;});
-    return;
-  }
-  if(!hasPosition) return;
-  if(!adminLiveLocationMarker) {
-    adminLiveLocationMarker=new adminLiveLocationMapLibrary.Marker({element:createLiveLocationMarkerElement(),anchor:"center"})
-      .setLngLat(point).setPopup(createLiveLocationPopup(location)).addTo(adminLiveLocationMap);
-    adminLiveLocationMap.easeTo({center:point,zoom:15,duration:700,essential:true});
-    adminLiveLocationLastPoint=point;
-    return;
-  }
-  const moved=!adminLiveLocationLastPoint || Math.abs(adminLiveLocationLastPoint[0]-point[0])>0.000025 ||
-    Math.abs(adminLiveLocationLastPoint[1]-point[1])>0.000025;
-  adminLiveLocationMarker.setPopup(createLiveLocationPopup(location));
-  if(!moved) return;
-  adminLiveLocationMarker.setLngLat(point);
-  if(adminLiveLocationFollow) adminLiveLocationMap.easeTo({center:point,duration:700,essential:true});
-  adminLiveLocationLastPoint=point;
-}
-function renderAdminLiveLocationTracker(data) {
-  adminLiveLocationState=data||null;
-  const tracking=data&&data.tracking||{}, latest=data&&data.latest||null;
-  const badge=$("#adminLiveLocationBadge"), status=$("#adminLiveLocationStatus"), updated=$("#adminLiveLocationUpdated");
-  const coordinates=$("#adminLiveLocationCoordinates"), accuracy=$("#adminLiveLocationAccuracy"), device=$("#adminLiveLocationDevice");
-  const start=$("#adminLiveTrackingStart"), stop=$("#adminLiveTrackingStop"), pair=$("#adminLocationPairAndroid"), revoke=$("#adminLocationRevokeDevice");
-  const timestamp=Date.parse(latest&&latest.receivedAt||"");
-  const ageSeconds=Number.isFinite(timestamp)?Math.max(0,(Date.now()-timestamp)/1000):Infinity;
-  const live=Boolean(tracking.enabled&&ageSeconds<=75);
-  if(badge) {
-    badge.textContent=live?"LIVE":tracking.enabled?"WAITING FOR UPDATE":latest?"LAST KNOWN":"OFF";
-    badge.classList.toggle("is-live",live); badge.classList.toggle("is-stale",Boolean(tracking.enabled&&!live));
-  }
-  if(status) {
-    if(live) status.textContent=tracking.source==="native"?"Android companion is sharing this device's location.":"Browser tracking is active while this page is in the foreground.";
-    else if(tracking.enabled) status.textContent="Tracking is enabled, but the last position is getting old. Check the device connection and location permission.";
-    else status.textContent=latest?"Tracking is stopped. The previous position is retained privately for the admin.":"Location sharing is off. Start it from this panel or pair the Android companion.";
-  }
-  if(updated) updated.textContent=latest?locationAgeLabel(latest.receivedAt):"Waiting for the first position";
-  if(coordinates) coordinates.textContent=latest?Number(latest.latitude).toFixed(6)+" · "+Number(latest.longitude).toFixed(6):"Coordinates will appear after the first update.";
-  if(accuracy) accuracy.textContent=latest&&Number.isFinite(Number(latest.accuracy))?"Reported accuracy ±"+Math.round(Number(latest.accuracy))+" m":"Accuracy not available";
-  if(device) device.textContent=data&&data.device&&data.device.paired?"Paired: "+(data.device.label||"Android companion"):"No Android companion paired";
-  if(start) start.disabled=Boolean(tracking.enabled);
-  if(stop) stop.disabled=!tracking.enabled;
-  if(pair) pair.disabled=Boolean(data&&data.device&&data.device.paired);
-  if(revoke) revoke.disabled=!(data&&data.device&&data.device.paired);
-  updateAdminLiveLocationMap(latest);
-  const hint=$("#adminLiveLocationHint");
-  if(hint) hint.textContent=tracking.source==="native"
-    ?"The Android companion can continue updating while the browser tab is closed. Its ongoing notification includes a Stop action."
-    :"Browser GPS can pause when the tab is backgrounded and stops when it closes. Pair the Android companion for tracking while the portfolio tab is closed.";
-}
-async function refreshAdminLiveLocation() {
-  if(adminLiveLocationPollBusy||!$("#adminLiveLocationMap")) return;
-  adminLiveLocationPollBusy=true;
-  try { renderAdminLiveLocationTracker(await getAdminLocationTracker()); }
-  catch(error) { const status=$("#adminLiveLocationStatus"); if(status) status.textContent=error.message||"Live tracking is temporarily unavailable."; }
-  finally { adminLiveLocationPollBusy=false; }
-}
-function startAdminLiveLocationPolling() {
-  window.clearInterval(adminLiveLocationPollTimer);
-  refreshAdminLiveLocation();
-  adminLiveLocationPollTimer=window.setInterval(refreshAdminLiveLocation,6000);
-}
-function stopAdminLiveLocationPolling() { window.clearInterval(adminLiveLocationPollTimer); adminLiveLocationPollTimer=0; }
-function distanceBetweenMeters(first,second) {
-  if(!first||!second) return Infinity;
-  const rad=value=>value*Math.PI/180, dLat=rad(second.latitude-first.latitude), dLng=rad(second.longitude-first.longitude);
-  const a=Math.sin(dLat/2)**2+Math.cos(rad(first.latitude))*Math.cos(rad(second.latitude))*Math.sin(dLng/2)**2;
-  return 6371000*2*Math.atan2(Math.sqrt(a),Math.sqrt(1-a));
-}
-async function sendBrowserLocation(position) {
-  const point={
-    latitude:Number(position.coords.latitude),longitude:Number(position.coords.longitude),accuracy:Number(position.coords.accuracy),
-    altitude:position.coords.altitude===null?null:Number(position.coords.altitude),
-    speed:position.coords.speed===null?null:Number(position.coords.speed),
-    heading:position.coords.heading===null?null:Number(position.coords.heading)
-  };
-  if(!Number.isFinite(point.latitude)||!Number.isFinite(point.longitude)) return;
-  browserLocationPending=point;
-  updateAdminLiveLocationMap({...point,receivedAt:new Date().toISOString()});
-  const now=Date.now(), moved=distanceBetweenMeters(browserLocationLastSentPoint,point)>=20;
-  if(!browserLocationServerReady||(now-browserLocationLastSentAt<25000&&!moved)) return;
-  browserLocationLastSentAt=now; browserLocationLastSentPoint=point;
-  try { await postAdminLocationAction("update-browser",point); }
-  catch(error) { const status=$("#adminLiveLocationStatus"); if(status) status.textContent=error.message||"Browser location could not be sent."; }
-}
-function browserLocationError(error) {
-  const status=$("#adminLiveLocationStatus");
-  if(status) status.textContent=error&&error.code===1?"Location permission was denied. Allow location access for this portfolio and try again."
-    :error&&error.code===2?"Your device could not determine its location. Turn on device Location services."
-    :error&&error.code===3?"The location request timed out. Check your GPS signal and retry."
-    :"The browser could not read this device's location.";
-  if(browserLocationWatchId!==null) navigator.geolocation.clearWatch(browserLocationWatchId);
-  browserLocationWatchId=null; browserLocationServerReady=false;
-  try { localStorage.removeItem(BROWSER_LOCATION_OPT_IN_KEY); } catch(storageError) {}
-  postAdminLocationAction("stop").catch(()=>{});
-}
-function startBrowserLocationTracking(resuming=false) {
-  if(!navigator.geolocation) { const s=$("#adminLiveLocationStatus"); if(s)s.textContent="This browser does not support location sharing."; return; }
-  const secure=window.isSecureContext||window.location.protocol==="https:"||window.location.hostname==="localhost"||window.location.hostname.endsWith(".localhost");
-  if(!secure) { const s=$("#adminLiveLocationStatus"); if(s)s.textContent="Location sharing requires a secure HTTPS connection."; return; }
-  if(browserLocationWatchId!==null) return;
-  browserLocationServerReady=false; browserLocationPending=null;
-  const status=$("#adminLiveLocationStatus"); if(status) status.textContent=resuming?"Resuming browser location sharing…":"Requesting device location permission…";
-  browserLocationWatchId=navigator.geolocation.watchPosition(sendBrowserLocation,browserLocationError,{enableHighAccuracy:true,maximumAge:10000,timeout:25000});
-  postAdminLocationAction("start-browser").then(()=>{
-    browserLocationServerReady=true;
-    try { localStorage.setItem(BROWSER_LOCATION_OPT_IN_KEY,"1"); } catch(storageError) {}
-    if(browserLocationPending) return sendBrowserLocation({coords:browserLocationPending});
-    refreshAdminLiveLocation();
-  }).catch(error=>{
-    if(browserLocationWatchId!==null) navigator.geolocation.clearWatch(browserLocationWatchId);
-    browserLocationWatchId=null; browserLocationServerReady=false;
-    const message=$("#adminLiveLocationStatus"); if(message) message.textContent=error.message||"Browser tracking could not be started.";
-  });
-}
-async function stopAllLocationTracking() {
-  if(browserLocationWatchId!==null&&navigator.geolocation) navigator.geolocation.clearWatch(browserLocationWatchId);
-  browserLocationWatchId=null; browserLocationServerReady=false; browserLocationPending=null;
-  try { localStorage.removeItem(BROWSER_LOCATION_OPT_IN_KEY); } catch(storageError) {}
-  try {
-    const data=await postAdminLocationAction("stop"); renderAdminLiveLocationTracker(data); showToast("Location sharing stopped.");
-  } catch(error) { const status=$("#adminLiveLocationStatus"); if(status) status.textContent=error.message||"The stop request could not be saved."; }
-}
-async function createAndroidPairingCode() {
-  const panel=$("#adminLocationPairPanel"), code=$("#adminLocationPairCode"), expiry=$("#adminLocationPairExpiry");
-  if(panel) panel.hidden=false; if(code) code.textContent="Creating…";
-  try {
-    const data=await postAdminLocationAction("pair-device");
-    if(code) {
-      code.textContent=data.pairingCode;
-      code.onclick=async()=>{ try { await navigator.clipboard.writeText(data.pairingCode); showToast("Pairing code copied."); } catch { showToast("Select and copy the pairing code."); } };
-    }
-    if(expiry) expiry.textContent="Expires at "+new Date(data.expiresAt).toLocaleTimeString()+" · single use";
-    showToast("One-time pairing code created.");
-  } catch(error) { if(code)code.textContent="Unavailable"; if(expiry)expiry.textContent=error.message||"Could not create a pairing code."; }
-}
-async function revokeAndroidCompanion() {
-  const button=$("#adminLocationRevokeDevice"); if(button)button.disabled=true;
-  try {
-    const data=await postAdminLocationAction("revoke-device",{},"/api/portfolio/location/revoke");
-    const panel=$("#adminLocationPairPanel"); if(panel)panel.hidden=true;
-    renderAdminLiveLocationTracker(data); showToast("Android companion disconnected.");
-  } catch(error) {
-    const status=$("#adminLiveLocationStatus"); if(status)status.textContent=error.message||"The companion could not be disconnected.";
-    if(button)button.disabled=false;
-  }
-}
-async function initAdminLiveLocationTracker() {
-  startAdminLiveLocationPolling();
-  try {
-    const permission=navigator.permissions&&navigator.permissions.query?await navigator.permissions.query({name:"geolocation"}).catch(()=>null):null;
-    const optedIn=localStorage.getItem(BROWSER_LOCATION_OPT_IN_KEY)==="1";
-    if(optedIn&&permission&&permission.state==="granted") {
-      const state=await getAdminLocationTracker();
-      if(state.tracking&&state.tracking.enabled&&state.tracking.source==="browser") startBrowserLocationTracking(true);
-    }
-  } catch(error) {}
-}
-$("#adminLiveTrackingStart")?.addEventListener("click",()=>startBrowserLocationTracking(false));
-$("#adminLiveTrackingStop")?.addEventListener("click",stopAllLocationTracking);
-$("#adminLocationPairAndroid")?.addEventListener("click",createAndroidPairingCode);
-$("#adminLocationRevokeDevice")?.addEventListener("click",revokeAndroidCompanion);
-window.addEventListener("pagehide",()=>{
-  if(browserLocationWatchId===null) return;
-  try { navigator.geolocation.clearWatch(browserLocationWatchId); } catch(error) {}
-  browserLocationWatchId=null;
-  try { navigator.sendBeacon("/api/portfolio/location",new Blob([JSON.stringify({action:"stop"})],{type:"application/json"})); } catch(error) {}
-});
-document.addEventListener("visibilitychange",()=>{
-  const hint=$("#adminLiveLocationHint");
-  if(hint&&adminLiveLocationState&&adminLiveLocationState.tracking&&adminLiveLocationState.tracking.source==="browser"&&document.visibilityState==="hidden") {
-    hint.textContent="Browser location updates may pause in the background. The Android companion is required for reliable tracking when this tab is closed.";
-  }
-});
-
 function activatePage(name, push = true) {
   if (!pageNames.includes(name) || name === activePage) return;
   if (activePage === "posts" && name !== "posts") stopPostsPolling();
@@ -922,7 +667,6 @@ function showAdminEditor() {
   if (editorView) editorView.hidden = false;
   renderEditorFields();
   initAdminLocationMap();
-  initAdminLiveLocationTracker();
   loadAdminPosts();
 }
 async function getAdminSession() {
@@ -1100,7 +844,6 @@ $("#adminSave")?.addEventListener("click", async () => {
 });
 $("#adminLogout")?.addEventListener("click", async () => {
   try {
-    if (browserLocationWatchId !== null) await stopAllLocationTracking();
     await fetch("/api/portfolio/admin/logout", {
       method: "POST", credentials: "same-origin", cache: "no-store"
     });
@@ -1990,20 +1733,15 @@ function editAdminPost(postId) {
   $("#adminPostForm").scrollIntoView({ behavior: "smooth", block: "nearest" });
 }
 async function uploadPostPhoto(file) {
-  const dataUrl = await new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(String(reader.result || ""));
-    reader.onerror = () => reject(new Error("The selected image could not be read."));
-    reader.readAsDataURL(file);
-  });
+  const form = new FormData();
+  form.append("image", file, file.name || "portfolio-photo");
   const response = await fetch("/api/portfolio/media/upload", {
     method: "POST", credentials: "same-origin", cache: "no-store",
-    headers: { "Content-Type": "application/json", Accept: "application/json" },
-    body: JSON.stringify({ name: file.name, contentType: file.type, data: dataUrl.split(",")[1] })
+    headers: { Accept: "application/json" }, body: form
   });
   const data = await readPostApiResponse(response, "Photo upload failed.");
   if (!data.url) throw new Error("The upload service did not return a saved image URL.");
-  return data.url;
+  return String(data.url);
 }
 
 $("#adminPostImage")?.addEventListener("input", event => {

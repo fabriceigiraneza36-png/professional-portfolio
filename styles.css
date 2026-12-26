@@ -1515,3 +1515,8 @@ body.has-fish-cursor,body.has-fish-cursor a,body.has-fish-cursor button{cursor:a
   .admin-live-tracker-actions{grid-template-columns:1fr}
   .admin-live-tracker-actions .ap-sv,.admin-live-tracker-actions .admin-logout{min-height:45px}
 }
+
+
+/* Compact photo preview in the admin post composer. */
+.admin-post-preview{width:min(100%,232px);max-width:232px;aspect-ratio:16/10;min-height:0;border-radius:14px;overflow:hidden}
+.admin-post-preview img{object-fit:cover}
