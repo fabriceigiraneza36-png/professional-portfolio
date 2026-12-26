@@ -14,19 +14,9 @@
   const aboutHome = document.getElementById("about-home");
   const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-  const systemThemeQuery = window.matchMedia("(prefers-color-scheme: dark)");
-  function syncPortfolioThemeChrome() {
-    const dark = systemThemeQuery.matches;
-    document.documentElement.style.colorScheme = dark ? "dark" : "light";
-    const themeColor = document.querySelector('meta[name="theme-color"]');
-    if (themeColor) themeColor.setAttribute("content", dark ? "#07130d" : "#f4f3eb");
-  }
-  syncPortfolioThemeChrome();
-  if (typeof systemThemeQuery.addEventListener === "function") {
-    systemThemeQuery.addEventListener("change", syncPortfolioThemeChrome);
-  } else if (typeof systemThemeQuery.addListener === "function") {
-    systemThemeQuery.addListener(syncPortfolioThemeChrome);
-  }
+  document.documentElement.style.colorScheme = "dark";
+  const themeColor = document.querySelector('meta[name="theme-color"]');
+  if (themeColor) themeColor.setAttribute("content", "#020202");
   const nativeRailTimeline = !reduceMotion && !!window.CSS &&
     typeof window.CSS.supports === "function" &&
     window.CSS.supports("view-timeline-name: --work-gallery") &&
@@ -350,19 +340,26 @@
         if (asset.altText) image.alt = asset.altText;
       });
 
-      const loaderAsset = assets.get("loader-logo");
+      const loaderAsset = assets.get("about-portrait") || assets.get("hero-portrait") || assets.get("loader-logo");
       const loaderImage = document.getElementById("loader-image");
       const loaderFallback = document.getElementById("loader-fallback");
-      if (loaderAsset && loaderImage) {
-        loaderImage.onload = () => {
+      if (loaderImage) {
+        const revealPortrait = () => {
           loaderImage.hidden = false;
           if (loaderFallback) loaderFallback.hidden = true;
         };
-        loaderImage.onerror = () => {
+        const showFallback = () => {
           loaderImage.hidden = true;
           if (loaderFallback) loaderFallback.hidden = false;
         };
-        loaderImage.src = loaderAsset.url;
+        loaderImage.onload = revealPortrait;
+        loaderImage.onerror = showFallback;
+        if (loaderAsset && loaderAsset.url) {
+          loaderImage.src = loaderAsset.url;
+        } else if (loaderImage.complete) {
+          if (loaderImage.naturalWidth > 0) revealPortrait();
+          else showFallback();
+        }
       }
 
       const siteIcon = assets.get("site-icon");
@@ -652,6 +649,55 @@
     });
   }
 
+  function applyContactDailyScreenshot(daily, screenshots) {
+    const image = document.getElementById("contact-daily-shot");
+    const placeholder = document.getElementById("contact-daily-placeholder");
+    const pageLabel = document.getElementById("contact-daily-page");
+    const updatedLabel = document.getElementById("contact-daily-updated");
+    if (!image) return;
+
+    const fallback = screenshots && screenshots["altuvera-home"];
+    const fallbackUrl = fallback && (
+      fallback.desktop?.url || fallback.desktopUrl || fallback.url
+    );
+    const url = daily && daily.url ? daily.url : fallbackUrl;
+    if (!url) {
+      placeholder?.classList.add("is-visible");
+      return;
+    }
+    if (image.dataset.liveContactShotUrl === url) return;
+
+    const preload = new Image();
+    preload.decoding = "async";
+    preload.onload = () => {
+      image.src = url;
+      image.alt = daily
+        ? "Daily Altuvera Safaris " + (daily.pageLabel || "website") + " screenshot"
+        : "Latest saved Altuvera Safaris website preview";
+      image.dataset.liveContactShotUrl = url;
+      image.hidden = false;
+      placeholder?.classList.remove("is-visible");
+
+      if (pageLabel) {
+        pageLabel.textContent = daily
+          ? (daily.pageLabel || daily.pageKey || "Altuvera website")
+          : "Latest saved Altuvera preview";
+      }
+      if (updatedLabel) {
+        const rawDate = daily && (daily.updatedAt || daily.day);
+        const date = rawDate ? new Date(rawDate) : null;
+        updatedLabel.textContent = date && !Number.isNaN(date.getTime())
+          ? (daily && daily.day ? "Updated " : "Saved ") + new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric", year: "numeric" }).format(date)
+          : "Daily preview";
+      }
+    };
+    preload.onerror = () => {
+      if (!image.dataset.liveContactShotUrl) placeholder?.classList.add("is-visible");
+      console.warn("The daily Altuvera website screenshot could not be displayed.");
+    };
+    preload.src = url;
+  }
+
   async function readWorkshotManifest() {
     const response = await fetch("/api/workshots/manifest", {
       credentials: "same-origin",
@@ -661,11 +707,41 @@
     if (!response.ok) throw new Error("Live preview manifest unavailable.");
     const manifest = await response.json();
     applyWorkshotManifest(manifest);
+    applyContactDailyScreenshot(manifest.contactDaily, manifest.screenshots);
     return manifest;
   }
 
   function delay(milliseconds) {
     return new Promise((resolve) => window.setTimeout(resolve, milliseconds));
+  }
+
+  async function refreshDailyContactScreenshot() {
+    try {
+      let manifest = await readWorkshotManifest();
+      const today = new Date().toISOString().slice(0, 10);
+      if (manifest.contactDaily && manifest.contactDaily.day === today && manifest.contactDaily.url) return;
+
+      const response = await fetch("/api/workshots/contact-daily/refresh", {
+        method: "POST",
+        credentials: "same-origin",
+        cache: "no-store",
+        headers: { Accept: "application/json" }
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok && response.status !== 202) {
+        throw new Error(result.error || result.message || "Daily Altuvera capture could not be started.");
+      }
+      if (result.contactDaily) applyContactDailyScreenshot(result.contactDaily, manifest.screenshots);
+
+      for (let attempt = 0; attempt < 24; attempt += 1) {
+        await delay(2500);
+        manifest = await readWorkshotManifest();
+        if (manifest.contactDaily && manifest.contactDaily.day === today && manifest.contactDaily.url) return;
+        if (manifest.contactDailyStatus && manifest.contactDailyStatus.state === "failed") break;
+      }
+    } catch (error) {
+      console.warn("The daily Altuvera contact preview will retry automatically.", error);
+    }
   }
 
   async function refreshWorkshots() {
@@ -965,6 +1041,7 @@
   const contentPromise = applyPortfolioContent();
   applyVisitorLocation();
   refreshWorkshots();
+  refreshDailyContactScreenshot();
   runLoader();
   Promise.allSettled([imagePromise, contentPromise]).then(() => {
     if (progressBar && !loader?.classList.contains("done")) progressBar.style.width = "100%";

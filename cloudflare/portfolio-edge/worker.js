@@ -4,26 +4,32 @@ const ORIGIN = "https://fabrice36.vercel.app";
 const PUBLIC_SHOTS = "https://pub-f48ee2024d3a41c5ba0bc4e7b2fe6c38.r2.dev";
 const MANIFEST_KEY = "portfolio/workshots/live/manifest.json";
 const STATUS_KEY = "portfolio/workshots/live/refresh-state.json";
+const CONTACT_DAILY_KEY = "portfolio/workshots/contact-daily/latest.json";
+const CONTACT_DAILY_STATUS_KEY = "portfolio/workshots/contact-daily/status.json";
 const REFRESH_INTERVAL = 10 * 60 * 1000;
 const CAPTURE_PIPELINE_VERSION = "ready-data-20261224";
 const TARGETS = [
   {
     key: "altuvera-home",
+    label: "Home",
     url: "https://www.altuverasafaris.com/",
     readySelector: ".home-root[data-altuvera-capture-ready='true']"
   },
   {
     key: "altuvera-destinations",
+    label: "Destinations",
     url: "https://www.altuverasafaris.com/destinations",
     readySelector: "#popular[data-altuvera-capture-ready='true']"
   },
   {
     key: "altuvera-explore",
+    label: "Explore",
     url: "https://www.altuverasafaris.com/explore",
     readySelector: ".ex-page[data-altuvera-capture-ready='true'] .ex-featured-destinations[data-altuvera-capture-ready='true']"
   },
   {
     key: "altuvera-about",
+    label: "About Altuvera",
     url: "https://www.altuverasafaris.com/about",
     readySelector: ".about-root[data-altuvera-capture-ready='true']"
   }
@@ -100,14 +106,18 @@ async function cleanupRetiredWorkshots(env) {
 
 async function workshotManifest(env) {
   await cleanupRetiredWorkshots(env);
-  const [manifest, status] = await Promise.all([
+  const [manifest, status, contactDailyData, contactDailyStatus] = await Promise.all([
     readJson(env.PORTFOLIO_SHOTS, MANIFEST_KEY, { screenshots: {}, updatedAt: null }),
-    readJson(env.PORTFOLIO_SHOTS, STATUS_KEY, { state: "idle", updatedAt: null })
+    readJson(env.PORTFOLIO_SHOTS, STATUS_KEY, { state: "idle", updatedAt: null }),
+    readJson(env.PORTFOLIO_SHOTS, CONTACT_DAILY_KEY, { contactDaily: null }),
+    readJson(env.PORTFOLIO_SHOTS, CONTACT_DAILY_STATUS_KEY, { state: "idle" })
   ]);
   return jsonResponse({
     screenshots: manifest.screenshots || {},
     updatedAt: manifest.updatedAt || null,
-    status
+    status,
+    contactDaily: contactDailyData.contactDaily || null,
+    contactDailyStatus
   });
 }
 
@@ -330,6 +340,140 @@ async function captureOneWorkshot(env, target) {
   };
 }
 
+async function captureDailyContactScreenshot(env, scheduledTime = Date.now()) {
+  const day = new Date(Number(scheduledTime) || Date.now()).toISOString().slice(0, 10);
+  const [saved, savedStatus] = await Promise.all([
+    readJson(env.PORTFOLIO_SHOTS, CONTACT_DAILY_KEY, { contactDaily: null }),
+    readJson(env.PORTFOLIO_SHOTS, CONTACT_DAILY_STATUS_KEY, { state: "idle" })
+  ]);
+  if (saved.contactDaily && saved.contactDaily.day === day && saved.contactDaily.url) {
+    return { state: "ready", contactDaily: saved.contactDaily, reused: true };
+  }
+
+  const now = Date.now();
+  const currentRunAge = savedStatus.startedAt ? now - Date.parse(savedStatus.startedAt) : Infinity;
+  if (savedStatus.day === day && savedStatus.state === "capturing" && currentRunAge < 180000) {
+    return { state: "capturing", day, startedAt: savedStatus.startedAt };
+  }
+
+  const target = TARGETS[Math.floor(Math.random() * TARGETS.length)];
+  const scrollRatio = Number((0.2 + Math.random() * 0.58).toFixed(3));
+  const startedAt = new Date(now).toISOString();
+  await writeJson(env.PORTFOLIO_SHOTS, CONTACT_DAILY_STATUS_KEY, {
+    state: "capturing",
+    day,
+    pageKey: target.key,
+    startedAt,
+    scrollRatio
+  });
+
+  try {
+    const scrollScript = `(() => {
+      const marker = document.querySelector(${JSON.stringify(target.readySelector)});
+      if (!marker || marker.getAttribute("data-altuvera-capture-ready") !== "true") {
+        document.documentElement.setAttribute("data-portfolio-daily-capture", "not-ready");
+        return;
+      }
+      const maximum = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
+      const scrollY = Math.round(maximum * ${scrollRatio});
+      window.scrollTo({ top: scrollY, left: 0, behavior: "instant" });
+      document.documentElement.setAttribute("data-portfolio-daily-capture", "ready");
+      document.documentElement.setAttribute("data-portfolio-daily-scroll", String(scrollY));
+    })();`;
+    const options = {
+      url: target.url,
+      viewport: { width: 1440, height: 900, deviceScaleFactor: 1 },
+      gotoOptions: { waitUntil: "networkidle2", timeout: 60000 },
+      waitForSelector: {
+        selector: target.readySelector,
+        timeout: 90000,
+        visible: true
+      },
+      addScriptTag: [{ content: scrollScript }],
+      waitForTimeout: 2600,
+      actionTimeout: 120000,
+      screenshotOptions: {
+        type: "jpeg",
+        quality: 86,
+        fullPage: false,
+        encoding: "binary"
+      }
+    };
+
+    let image = null;
+    let lastStatus = "unknown";
+    for (let attempt = 0; attempt < 4; attempt += 1) {
+      image = await env.BROWSER.quickAction("screenshot", options);
+      if (image && image.ok) break;
+      lastStatus = image && image.status ? image.status : "unknown";
+      if (String(lastStatus) !== "429" || attempt === 3) {
+        throw new Error("Daily Browser Run capture failed for " + target.key + " (" + lastStatus + ").");
+      }
+      await new Promise((resolve) => setTimeout(resolve, 1800 * (attempt + 1)));
+    }
+    if (!image || !image.ok) throw new Error("Daily Browser Run capture failed for " + target.key + " (" + lastStatus + ").");
+
+    const bytes = await image.arrayBuffer();
+    if (bytes.byteLength < 5000) throw new Error("Daily capture was unexpectedly small for " + target.key + ".");
+
+    const timestamp = Date.now();
+    const updatedAt = new Date(timestamp).toISOString();
+    const objectKey = "portfolio/workshots/contact-daily/" + day + "-" + target.key + "-" + timestamp + ".jpg";
+    await env.PORTFOLIO_SHOTS.put(objectKey, bytes, {
+      httpMetadata: {
+        contentType: "image/jpeg",
+        cacheControl: "public, max-age=31536000, immutable"
+      }
+    });
+
+    const entry = {
+      day,
+      pageKey: target.key,
+      pageLabel: target.label || target.key,
+      url: PUBLIC_SHOTS + "/" + objectKey + "?v=" + timestamp,
+      objectKey,
+      scrollRatio,
+      scrollPercent: Math.round(scrollRatio * 100),
+      viewport: "1440x900",
+      source: "daily-random-page-capture",
+      updatedAt
+    };
+    const previousKey = saved.contactDaily && saved.contactDaily.objectKey;
+    await writeJson(env.PORTFOLIO_SHOTS, CONTACT_DAILY_KEY, {
+      contactDaily: entry,
+      updatedAt
+    });
+    if (previousKey && previousKey !== objectKey && String(previousKey).startsWith("portfolio/workshots/contact-daily/")) {
+      await env.PORTFOLIO_SHOTS.delete(previousKey);
+    }
+    const completed = { state: "ready", day, pageKey: target.key, updatedAt, scrollPercent: entry.scrollPercent };
+    await writeJson(env.PORTFOLIO_SHOTS, CONTACT_DAILY_STATUS_KEY, completed);
+    return { state: "ready", contactDaily: entry };
+  } catch (error) {
+    await writeJson(env.PORTFOLIO_SHOTS, CONTACT_DAILY_STATUS_KEY, {
+      state: "failed",
+      day,
+      pageKey: target.key,
+      startedAt,
+      failedAt: new Date().toISOString(),
+      message: String(error && error.message || "Daily screenshot capture failed.")
+    });
+    throw error;
+  }
+}
+
+async function refreshDailyContactScreenshot(request, env, incoming) {
+  const origin = request.headers.get("origin");
+  if (origin && origin !== incoming.origin) return jsonResponse({ error: "Origin not allowed." }, 403);
+  try {
+    const result = await captureDailyContactScreenshot(env, Date.now());
+    return jsonResponse(result, result.state === "capturing" ? 202 : 200);
+  } catch (error) {
+    console.error("Daily Altuvera contact screenshot failed:", error);
+    return jsonResponse({ state: "failed", error: String(error && error.message || "Capture failed.") }, 502);
+  }
+}
+
 async function startWorkshotRefresh(request, env, incoming) {
   const origin = request.headers.get("origin");
   if (origin && origin !== incoming.origin) {
@@ -464,6 +608,12 @@ async function startWorkshotRefresh(request, env, incoming) {
   }
 }
 export default {
+  async scheduled(controller, env, ctx) {
+    const scheduledTime = controller && controller.scheduledTime ? controller.scheduledTime : Date.now();
+    ctx.waitUntil(captureDailyContactScreenshot(env, scheduledTime).catch((error) => {
+      console.error("Scheduled daily Altuvera screenshot failed:", error);
+    }));
+  },
   async fetch(request, env) {
     const incoming = new URL(request.url);
 
@@ -477,6 +627,10 @@ export default {
 
     if (incoming.pathname === "/api/workshots/refresh" && request.method === "POST") {
       return startWorkshotRefresh(request, env, incoming);
+    }
+
+    if (incoming.pathname === "/api/workshots/contact-daily/refresh" && request.method === "POST") {
+      return refreshDailyContactScreenshot(request, env, incoming);
     }
 
     const target = new URL(incoming.pathname + incoming.search, ORIGIN);
