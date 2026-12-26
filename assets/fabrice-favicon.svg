@@ -1,12 +1,15 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
   <defs>
-    <clipPath id="portraitClip"><rect x="2" y="2" width="60" height="60" rx="18"/></clipPath>
+    <clipPath id="portraitCircle">
+      <circle cx="32" cy="32" r="29"/>
+    </clipPath>
     <linearGradient id="portraitRing" x1="0" y1="0" x2="1" y2="1">
       <stop offset="0" stop-color="#f1d7aa"/>
       <stop offset="1" stop-color="#68866d"/>
     </linearGradient>
   </defs>
-  <rect width="64" height="64" rx="20" fill="#0b120e"/>
-  <image href="fabrice.jpg" x="2" y="2" width="60" height="60" preserveAspectRatio="xMidYMid slice" clip-path="url(#portraitClip)"/>
-  <rect x="2.5" y="2.5" width="59" height="59" rx="17.5" fill="none" stroke="url(#portraitRing)" stroke-width="2"/>
+  <image href="fabrice.jpg" x="3" y="3" width="58" height="58"
+         preserveAspectRatio="xMidYMid slice" clip-path="url(#portraitCircle)"/>
+  <circle cx="32" cy="32" r="30" fill="none"
+          stroke="url(#portraitRing)" stroke-width="3"/>
 </svg>
