@@ -1189,49 +1189,28 @@ const loader = $("#loader");
 const loaderPhoto = $("#loader-image");
 const loaderInitials = $(".loader-initials");
 const loaderCount = $("#loader-count");
-let photoReady = !loaderPhoto;
+function showLoaderInitials() {
+  if (!loaderPhoto || loaderPhoto.naturalWidth > 0) return;
+  loaderPhoto.hidden = true;
+  if (loaderInitials) {
+    loaderInitials.hidden = false;
+    loaderInitials.style.display = "flex";
+  }
+}
 if (loaderPhoto) {
-  loaderPhoto.addEventListener("load", () => { photoReady = true; });
-  loaderPhoto.addEventListener("error", () => {
-    loaderPhoto.hidden = true;
-    if (loaderInitials) {
-      loaderInitials.hidden = false;
-      loaderInitials.style.display = "flex";
-    }
-    photoReady = true;
-  });
-  if (loaderPhoto.complete) photoReady = true;
+  loaderPhoto.addEventListener("error", showLoaderInitials, { once: true });
+  if (loaderPhoto.complete && loaderPhoto.naturalWidth === 0) showLoaderInitials();
 }
 const loaderStarted = performance.now();
 let loaderFinished = false;
-let lastCountdown = -1;
-function updateLoaderCountdown() {
-  const elapsed = performance.now() - loaderStarted;
-  const value = Math.max(0, 5 - Math.floor(elapsed / 190));
-  if (value !== lastCountdown && loaderCount) {
-    loaderCount.textContent = String(value);
-    lastCountdown = value;
-  }
-  if (elapsed < 1120) requestAnimationFrame(updateLoaderCountdown);
-}
-requestAnimationFrame(updateLoaderCountdown);
 function finishLoader() {
   if (loaderFinished) return;
   loaderFinished = true;
   const minDuration = Math.max(0, 1080 - (performance.now() - loaderStarted));
   window.setTimeout(() => loader?.classList.add("done"), minDuration);
 }
-Promise.race([
-  Promise.allSettled([
-    document.fonts?.ready || Promise.resolve(),
-    new Promise(resolve => {
-      if (photoReady) return resolve();
-      loaderPhoto?.addEventListener("load", resolve, { once: true });
-      loaderPhoto?.addEventListener("error", resolve, { once: true });
-    })
-  ]),
-  new Promise(resolve => window.setTimeout(resolve, 1800))
-]).then(finishLoader);
-window.addEventListener("load", () => window.setTimeout(finishLoader, 80));
+// Keep first paint independent from optional font/image readiness. The portrait
+// is preloaded in index.html and the standalone countdown has its own fallback.
+window.setTimeout(finishLoader, 0);
 
 })();
