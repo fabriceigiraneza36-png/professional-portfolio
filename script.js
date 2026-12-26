@@ -632,7 +632,7 @@ function updatePostsCarouselPosition() {
 function renderPosts() {
   if (!postsFeed) return;
   const ids = portfolioPosts.map(post => post.id).join("|");
-  if (ids === postsRenderIds && $(".post-card", postsFeed).length === portfolioPosts.length) {
+  if (portfolioPosts.length > 0 && ids === postsRenderIds && $(".post-card", postsFeed).length === portfolioPosts.length) {
     portfolioPosts.forEach(post => {
       const card = postsFeed.querySelector('[data-post-id="' + CSS.escape(post.id) + '"]');
       if (card) updatePostCard(card, post, card.dataset.statsAnimated === "true");

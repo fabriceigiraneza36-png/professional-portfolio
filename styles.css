@@ -956,3 +956,9 @@ body.has-fish-cursor,body.has-fish-cursor a,body.has-fish-cursor button{cursor:a
   .post-card,.post-media img,.posts-mode-toggle,.posts-carousel-controls button{transition:none!important}
   .posts-feed[data-mode="carousel"]{scroll-behavior:auto}
 }
+
+.posts-feed[hidden]{display:none!important}
+.admin-modal:has(.admin-post-manager){width:min(760px,100%);max-height:94svh;overflow:auto;text-align:left}
+.admin-modal:has(.admin-post-manager) .admin-editor-heading{text-align:left}
+.admin-modal:has(.admin-post-manager) .admin-post-manager{padding-bottom:12px}
+@media(max-width:720px){.admin-modal:has(.admin-post-manager){width:100%;max-height:94svh}}
