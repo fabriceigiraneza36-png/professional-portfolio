@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Altuvera Six-Page Capture Readiness QA</title>
+<style>
+*{box-sizing:border-box}body{margin:0;min-height:100svh;display:grid;place-items:center;padding:22px;background:#030404;color:#f5f5f5;font:14px/1.55 system-ui,sans-serif}
+main{width:min(100%,760px);padding:clamp(20px,5vw,42px);border:1px solid #454545;background:#0a0d0c}
+.kicker{font-size:10px;letter-spacing:.22em;text-transform:uppercase;color:#dc936b}
+h1{font:clamp(26px,5vw,44px)/1.1 Georgia,serif;margin:12px 0}
+p{color:#aaa}
+button{width:100%;border:1px solid #c77e55;background:#c77e55;color:#100d0b;padding:14px 18px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;cursor:pointer}
+button:disabled{opacity:.5;cursor:wait}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#050706;border:1px solid #303631;padding:14px;min-height:150px;color:#bce8cb;font-size:12px;margin-top:16px}
+</style></head>
+<body><main>
+<div class="kicker">One-time six-page validation</div>
+<h1>Altuvera Screenshot Readiness</h1>
+<p>Runs the same capture Worker against each requested page in sequence. Each successful upload replaces and removes the previous daily image. The regular daily schedule remains unchanged.</p>
+<button id="run" type="button">Verify all six capture pages</button>
+<pre id="out" role="status" aria-live="polite">Ready.</pre>
+</main>
+<script>
+const pages=[
+ ["altuvera-home","Home"],
+ ["altuvera-about","About"],
+ ["altuvera-explore","Explore"],
+ ["altuvera-contact","Contact"],
+ ["altuvera-destinations","Destinations"],
+ ["altuvera-team","Team"]
+];
+const button=document.getElementById("run"),out=document.getElementById("out");
+button.addEventListener("click",async()=>{
+ button.disabled=true;const results=[];out.textContent="Beginning six capture checks…";
+ try{
+  for(const [key,label] of pages){
+   out.textContent="Capturing "+label+"…\n"+JSON.stringify(results,null,2);
+   const response=await fetch("/api/workshots/contact-daily/refresh?force=1&page="+encodeURIComponent(key),{
+    method:"POST",headers:{"Accept":"application/json","Content-Type":"application/json"},
+    credentials:"same-origin",cache:"no-store"
+   });
+   const body=await response.json().catch(()=>({error:"Worker returned non-JSON"}));
+   results.push({requestedPage:key,label,httpStatus:response.status,...body});
+   out.textContent="Completed "+label+" ("+response.status+")\n"+JSON.stringify(results,null,2);
+   if(!response.ok||body.state!=="ready") break;
+  }
+  const manifestResponse=await fetch("/api/workshots/manifest",{headers:{"Accept":"application/json"},credentials:"same-origin",cache:"no-store"});
+  const manifest=await manifestResponse.json().catch(()=>({error:"Could not read final manifest"}));
+  out.textContent=JSON.stringify({
+   results,
+   finalManifest:{contactDaily:manifest.contactDaily,contactDailyStatus:manifest.contactDailyStatus}
+  },null,2);
+ }catch(error){out.textContent=JSON.stringify({results,error:String(error?.message||error)},null,2)}
+ finally{button.disabled=false}
+});
+</script></body></html>
