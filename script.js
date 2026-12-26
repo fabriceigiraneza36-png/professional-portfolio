@@ -6,7 +6,374 @@ let activePage = "hero";
 const pageHistory = ["hero"];
 let toastTimer = 0;
 const $ = (selector, root = document) => root.querySelector(selector);
-const $$ = (selector, root = document) => Array.from(root.querySelectorAll(selector));
+const $ = (selector, root = document) => Array.from(root.querySelectorAll(selector));
+
+
+// Interactive map helpers. Map and geocoding are loaded only when the relevant
+// location UI is opened; no key or paid map account is required.
+const LOCATION_MAP_STYLE = "https://tiles.openfreemap.org/styles/dark";
+const LOCATION_MAP_MODULE = "https://cdn.jsdelivr.net/npm/maplibre-gl@6.23.1/dist/maplibre-gl.mjs";
+let mapLibraryPromise = null;
+let adminLocationMap = null;
+let adminLocationMarker = null;
+let adminMapInitialization = null;
+let publicLocationMap = null;
+let publicLocationMarker = null;
+let publicMapInitialization = null;
+let selectedAdminLocation = null;
+let adminReverseController = null;
+let adminReverseTimer = 0;
+let adminLocationSelectionVersion = 0;
+const adminReverseCache = new Map();
+
+function loadLocationMapLibrary() {
+  if (!mapLibraryPromise) {
+    mapLibraryPromise = import(LOCATION_MAP_MODULE).catch(error => {
+      mapLibraryPromise = null;
+      throw error;
+    });
+  }
+  return mapLibraryPromise;
+}
+
+function getSavedProfileLocation() {
+  const latitude = Number.parseFloat(cmsFields["text.location.latitude"]);
+  const longitude = Number.parseFloat(cmsFields["text.location.longitude"]);
+  const valid = Number.isFinite(latitude) && latitude >= -90 && latitude <= 90 &&
+    Number.isFinite(longitude) && longitude >= -180 && longitude <= 180;
+  const name = String(cmsFields["text.location.name"] || cmsFields["text.location.address"] || "Kigali, Rwanda").trim();
+  const address = String(cmsFields["text.location.address"] || name).trim();
+  return {
+    lat: valid ? latitude : -1.929771,
+    lng: valid ? longitude : 30.127244,
+    name: name || "Kigali, Rwanda",
+    address: address || name || "Kigali, Rwanda"
+  };
+}
+
+function createMapCreditControl() {
+  return {
+    onAdd() {
+      const container = document.createElement("div");
+      container.className = "maplibregl-ctrl maplibregl-ctrl-attrib map-credit-control";
+      const link = document.createElement("a");
+      link.href = "https://www.openstreetmap.org/copyright";
+      link.target = "_blank";
+      link.rel = "noopener noreferrer";
+      link.textContent = "Map data © OpenStreetMap contributors";
+      link.setAttribute("aria-label", "Map data attribution and licence");
+      container.appendChild(link);
+      this.container = container;
+      return container;
+    },
+    onRemove() {
+      if (this.container) this.container.remove();
+      this.container = null;
+    }
+  };
+}
+
+function createLocationPopup(mapLibrary, location) {
+  const content = document.createElement("div");
+  content.className = "map-location-popup";
+  const heading = document.createElement("strong");
+  heading.textContent = location.name || "Profile location";
+  const address = document.createElement("span");
+  address.textContent = location.address || "";
+  content.append(heading, address);
+  return new mapLibrary.Popup({ offset: 22, closeButton: true, closeOnClick: false }).setDOMContent(content);
+}
+
+function showAdminLocationSelection(location) {
+  selectedAdminLocation = location;
+  const name = $("#adminLocationName");
+  const address = $("#adminLocationAddress");
+  const latitude = $("#adminLocationLat");
+  const longitude = $("#adminLocationLng");
+  const confirm = $("#adminLocationConfirm");
+  if (name) name.textContent = location.name || "Selected location";
+  if (address) address.textContent = location.address || "";
+  if (latitude) latitude.textContent = Number(location.lat).toFixed(6);
+  if (longitude) longitude.textContent = Number(location.lng).toFixed(6);
+  if (confirm) confirm.disabled = Boolean(location.pending) ||
+    !Number.isFinite(Number(location.lat)) || !Number.isFinite(Number(location.lng));
+}
+
+function setAdminLocationStatus(message) {
+  const status = $("#adminLocationStatus");
+  if (status) status.textContent = message;
+}
+
+async function reverseGeocodeAdminLocation(lat, lng, selectionVersion) {
+  const cacheKey = lat.toFixed(5) + "," + lng.toFixed(5);
+  const cached = adminReverseCache.get(cacheKey);
+  if (cached) {
+    if (selectionVersion === adminLocationSelectionVersion) {
+      showAdminLocationSelection({ lat, lng, name: cached.name, address: cached.address });
+      setAdminLocationStatus("Place details loaded. Confirm to publish this location.");
+    }
+    return;
+  }
+
+  const controller = new AbortController();
+  adminReverseController = controller;
+  try {
+    const url = "https://photon.komoot.io/reverse/?lat=" +
+      encodeURIComponent(lat) + "&lon=" + encodeURIComponent(lng);
+    const response = await fetch(url, {
+      method: "GET",
+      mode: "cors",
+      signal: controller.signal,
+      headers: { Accept: "application/geo+json, application/json" }
+    });
+    if (!response.ok) throw new Error("Place lookup is temporarily unavailable.");
+    const data = await response.json();
+    const properties = data && data.features && data.features[0] && data.features[0].properties
+      ? data.features[0].properties : {};
+    const street = [properties.housenumber, properties.street].filter(Boolean).join(" ");
+    const locality = properties.city || properties.town || properties.village ||
+      properties.locality || properties.district || properties.county || "";
+    const name = properties.name || street || locality || properties.state ||
+      properties.country || "Selected location";
+    const addressParts = [properties.name && properties.name !== street ? properties.name : "",
+      street, locality, properties.state, properties.country].filter(Boolean);
+    const uniqueParts = [...new Set(addressParts)];
+    const address = uniqueParts.join(", ") || name;
+    const place = { name, address };
+    adminReverseCache.set(cacheKey, place);
+    if (selectionVersion !== adminLocationSelectionVersion) return;
+    showAdminLocationSelection({ lat, lng, name, address });
+    setAdminLocationStatus("Place details loaded. Confirm to publish this location.");
+  } catch (error) {
+    if (error && error.name === "AbortError") return;
+    if (selectionVersion !== adminLocationSelectionVersion) return;
+    const coordinates = lat.toFixed(6) + ", " + lng.toFixed(6);
+    showAdminLocationSelection({
+      lat, lng,
+      name: "Selected location",
+      address: coordinates
+    });
+    setAdminLocationStatus("The place name could not be retrieved. The selected coordinates are ready to save.");
+  }
+}
+
+function setAdminLocationPoint(lng, lat, options = {}) {
+  const safeLng = Number(lng);
+  const safeLat = Number(lat);
+  if (!Number.isFinite(safeLng) || safeLng < -180 || safeLng > 180 ||
+      !Number.isFinite(safeLat) || safeLat < -90 || safeLat > 90) return;
+
+  const selectionVersion = ++adminLocationSelectionVersion;
+  window.clearTimeout(adminReverseTimer);
+  if (adminReverseController) adminReverseController.abort();
+  if (adminLocationMarker) adminLocationMarker.setLngLat([safeLng, safeLat]);
+  if (adminLocationMap && options.flyTo !== false) {
+    adminLocationMap.flyTo({
+      center: [safeLng, safeLat],
+      zoom: Math.max(adminLocationMap.getZoom(), options.zoom || 16),
+      duration: 850,
+      essential: true
+    });
+  }
+  showAdminLocationSelection({
+    lat: safeLat,
+    lng: safeLng,
+    name: "Finding place details…",
+    address: "Reading the selected location…",
+    pending: true
+  });
+  setAdminLocationStatus("Finding the place name and address…");
+  adminReverseTimer = window.setTimeout(() => {
+    reverseGeocodeAdminLocation(safeLat, safeLng, selectionVersion);
+  }, 360);
+}
+
+async function saveAdminProfileLocation() {
+  const location = selectedAdminLocation;
+  const button = $("#adminLocationConfirm");
+  if (!location || location.pending || !button) return;
+  button.disabled = true;
+  setAdminLocationStatus("Saving your profile location…");
+  const fields = Object.assign({}, cmsFields);
+  fields["text.location.name"] = String(location.name || "Selected location").slice(0, 180);
+  fields["text.location.address"] = String(location.address || location.name || "Selected location").slice(0, 500);
+  fields["text.location.latitude"] = Number(location.lat).toFixed(6);
+  fields["text.location.longitude"] = Number(location.lng).toFixed(6);
+  try {
+    const response = await fetch("/api/portfolio/content", {
+      method: "POST",
+      credentials: "same-origin",
+      cache: "no-store",
+      headers: { "Content-Type": "application/json", Accept: "application/json" },
+      body: JSON.stringify({ fields })
+    });
+    const result = await response.json().catch(() => ({}));
+    if (!response.ok || !result.saved) {
+      throw new Error(result.error || "The location could not be saved.");
+    }
+    applyCmsFields(result.fields || fields);
+    showAdminLocationSelection({
+      lat: Number(fields["text.location.latitude"]),
+      lng: Number(fields["text.location.longitude"]),
+      name: fields["text.location.name"],
+      address: fields["text.location.address"]
+    });
+    setAdminLocationStatus("Location confirmed and published on your portfolio.");
+    if (typeof renderEditorFields === "function") renderEditorFields();
+    showToast("Profile location updated.");
+  } catch (error) {
+    setAdminLocationStatus(error.message || "The location could not be saved. Please try again.");
+    button.disabled = false;
+  }
+}
+
+function initAdminLocationControls() {
+  const detectButton = $("#adminLocationDetect");
+  const confirmButton = $("#adminLocationConfirm");
+  if (detectButton && detectButton.dataset.bound !== "true") {
+    detectButton.dataset.bound = "true";
+    detectButton.addEventListener("click", () => {
+      if (!navigator.geolocation) {
+        setAdminLocationStatus("This device does not provide location access. Tap the map to choose a point.");
+        return;
+      }
+      detectButton.disabled = true;
+      setAdminLocationStatus("Requesting your device location…");
+      navigator.geolocation.getCurrentPosition(position => {
+        detectButton.disabled = false;
+        const lat = position.coords.latitude;
+        const lng = position.coords.longitude;
+        setAdminLocationPoint(lng, lat, { zoom: 16 });
+        const accuracy = Number(position.coords.accuracy);
+        if (Number.isFinite(accuracy) && accuracy > 0) {
+          setAdminLocationStatus("Device location found (approximately " +
+            Math.round(accuracy) + " m accuracy). Finding the place name…");
+        }
+      }, error => {
+        detectButton.disabled = false;
+        const messages = {
+          1: "Location permission was denied. You can still tap the map to choose a point.",
+          2: "Your device location is unavailable. You can still tap the map to choose a point.",
+          3: "The location request timed out. Try again or tap the map to choose a point."
+        };
+        setAdminLocationStatus(messages[error.code] || "Could not detect your location. Tap the map to choose a point.");
+      }, { enableHighAccuracy: true, timeout: 14000, maximumAge: 60000 });
+    });
+  }
+  if (confirmButton && confirmButton.dataset.bound !== "true") {
+    confirmButton.dataset.bound = "true";
+    confirmButton.addEventListener("click", saveAdminProfileLocation);
+  }
+}
+
+async function initAdminLocationMap() {
+  const container = $("#adminLocationMap");
+  if (!container) return;
+  initAdminLocationControls();
+  if (adminLocationMap) {
+    adminLocationMap.resize();
+    return;
+  }
+  if (adminMapInitialization) return adminMapInitialization;
+
+  const initial = getSavedProfileLocation();
+  if (!selectedAdminLocation) showAdminLocationSelection(initial);
+  setAdminLocationStatus("Tap anywhere on the map to choose a location, or use your device position.");
+  adminMapInitialization = (async () => {
+    const mapLibrary = await loadLocationMapLibrary();
+    if (!container.isConnected) return;
+    adminLocationMap = new mapLibrary.Map({
+      container,
+      style: LOCATION_MAP_STYLE,
+      center: [initial.lng, initial.lat],
+      zoom: 13.5,
+      attributionControl: false,
+      cooperativeGestures: true,
+      dragRotate: false,
+      pitchWithRotate: false
+    });
+    adminLocationMap.addControl(new mapLibrary.NavigationControl({ showCompass: false }), "top-right");
+    adminLocationMap.addControl(createMapCreditControl(), "bottom-right");
+    adminLocationMarker = new mapLibrary.Marker({ color: "#d9b987", draggable: true })
+      .setLngLat([initial.lng, initial.lat])
+      .addTo(adminLocationMap);
+    adminLocationMap.on("click", event => {
+      setAdminLocationPoint(event.lngLat.lng, event.lngLat.lat, { flyTo: false });
+    });
+    adminLocationMarker.on("dragend", () => {
+      const point = adminLocationMarker.getLngLat();
+      setAdminLocationPoint(point.lng, point.lat, { flyTo: false });
+    });
+    adminLocationMap.on("load", () => {
+      adminLocationMap.resize();
+      setAdminLocationStatus("Tap anywhere on the map to choose a location, or use your device position.");
+    });
+    window.setTimeout(() => adminLocationMap && adminLocationMap.resize(), 250);
+  })().catch(error => {
+    adminLocationMap = null;
+    setAdminLocationStatus("The map could not be loaded. Check your connection and reopen the editor.");
+    console.warn("Admin location map failed to load.", error);
+  }).finally(() => {
+    adminMapInitialization = null;
+  });
+  return adminMapInitialization;
+}
+
+function updatePublicLocationMap() {
+  const location = getSavedProfileLocation();
+  const label = $("#publicLocationMapLabel");
+  if (label) label.textContent = (location.address || location.name).toLocaleUpperCase();
+  if (!publicLocationMap || !publicLocationMarker) return;
+  publicLocationMarker.setLngLat([location.lng, location.lat]);
+  publicLocationMarker.setPopup(createLocationPopup(window.__portfolioMapLibrary, location));
+  publicLocationMap.easeTo({ center: [location.lng, location.lat], duration: 550 });
+}
+
+async function renderPublicLocationMap() {
+  const container = $("#publicLocationMap");
+  if (!container || !container.offsetWidth) return;
+  if (publicLocationMap) {
+    updatePublicLocationMap();
+    window.setTimeout(() => publicLocationMap && publicLocationMap.resize(), 250);
+    return;
+  }
+  if (publicMapInitialization) return publicMapInitialization;
+
+  publicMapInitialization = (async () => {
+    const mapLibrary = await loadLocationMapLibrary();
+    window.__portfolioMapLibrary = mapLibrary;
+    if (!container.isConnected || !container.offsetWidth) return;
+    const location = getSavedProfileLocation();
+    publicLocationMap = new mapLibrary.Map({
+      container,
+      style: LOCATION_MAP_STYLE,
+      center: [location.lng, location.lat],
+      zoom: 13,
+      attributionControl: false,
+      cooperativeGestures: true,
+      dragRotate: false,
+      pitchWithRotate: false
+    });
+    publicLocationMap.addControl(new mapLibrary.NavigationControl({ showCompass: false }), "top-right");
+    publicLocationMap.addControl(createMapCreditControl(), "bottom-right");
+    publicLocationMarker = new mapLibrary.Marker({ color: "#d9b987" })
+      .setLngLat([location.lng, location.lat])
+      .setPopup(createLocationPopup(mapLibrary, location))
+      .addTo(publicLocationMap);
+    publicLocationMap.on("load", () => publicLocationMap && publicLocationMap.resize());
+    window.setTimeout(() => publicLocationMap && publicLocationMap.resize(), 250);
+  })().catch(error => {
+    publicLocationMap = null;
+    publicLocationMarker = null;
+    console.warn("Public profile location map failed to load.", error);
+    const label = $("#publicLocationMapLabel");
+    if (label) label.textContent = "LOCATION MAP UNAVAILABLE";
+  }).finally(() => {
+    publicMapInitialization = null;
+  });
+  return publicMapInitialization;
+}
+
 
 function activatePage(name, push = true) {
   if (!pageNames.includes(name) || name === activePage) return;
@@ -23,6 +390,7 @@ function activatePage(name, push = true) {
   next.classList.add("on");
   next.setAttribute("aria-hidden", "false");
   activePage = name;
+  if (name === "location") window.setTimeout(renderPublicLocationMap, 260);
   if (name === "contact") loadDailyPreview();
   if (name === "posts") startPostsPolling();
 }
@@ -129,6 +497,7 @@ function applyCmsFields(fields) {
     if (typeof cmsFields[key] === "string" && cmsFields[key]) element.src = cmsFields[key];
   });
   syncContactActions();
+  if (activePage === "location") renderPublicLocationMap();
 }
 function syncContactActions() {
   const phone = $('[data-cms-text="contact.phone"]');
@@ -179,15 +548,18 @@ function closeAdmin() {
   if (gear) gear.focus();
 }
 function showAdminLogin(message = "") {
+  if (overlay) overlay.classList.remove("editor-open");
   if (loginView) loginView.hidden = false;
   if (editorView) editorView.hidden = true;
   if (adminError) adminError.textContent = message;
   window.setTimeout(() => passwordInput && passwordInput.focus(), 90);
 }
 function showAdminEditor() {
+  if (overlay) overlay.classList.add("editor-open");
   if (loginView) loginView.hidden = true;
   if (editorView) editorView.hidden = false;
   renderEditorFields();
+  initAdminLocationMap();
   loadAdminPosts();
 }
 async function getAdminSession() {
