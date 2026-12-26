@@ -392,13 +392,13 @@ async function captureOneWorkshot(env, target) {
   };
 }
 
-async function captureDailyContactScreenshot(env, scheduledTime = Date.now()) {
+async function captureDailyContactScreenshot(env, scheduledTime = Date.now(), force = false) {
   const day = new Date(Number(scheduledTime) || Date.now()).toISOString().slice(0, 10);
   const [saved, savedStatus] = await Promise.all([
     readJson(env.PORTFOLIO_SHOTS, CONTACT_DAILY_KEY, { contactDaily: null }),
     readJson(env.PORTFOLIO_SHOTS, CONTACT_DAILY_STATUS_KEY, { state: "idle" })
   ]);
-  if (saved.contactDaily && saved.contactDaily.day === day && saved.contactDaily.url) {
+  if (!force && saved.contactDaily && saved.contactDaily.day === day && saved.contactDaily.url) {
     const deletedPreviousScreenshots = await cleanupDailyScreenshotVersions(env, saved.contactDaily.objectKey);
     return { state: "ready", contactDaily: saved.contactDaily, reused: true, deletedPreviousScreenshots };
   }
@@ -586,7 +586,8 @@ async function refreshDailyContactScreenshot(request, env, incoming) {
   const origin = request.headers.get("origin");
   if (origin && origin !== incoming.origin) return jsonResponse({ error: "Origin not allowed." }, 403);
   try {
-    const result = await captureDailyContactScreenshot(env, Date.now());
+    const force = incoming.searchParams.get("force") === "1";
+    const result = await captureDailyContactScreenshot(env, Date.now(), force);
     return jsonResponse(result, result.state === "capturing" ? 202 : 200);
   } catch (error) {
     console.error("Daily Altuvera contact screenshot failed:", error);
