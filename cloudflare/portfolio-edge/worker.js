@@ -739,6 +739,228 @@ async function startWorkshotRefresh(request, env, incoming) {
     return jsonResponse({ ...failedStatus, remaining });
   }
 }
+
+const PORTFOLIO_CONTENT_KEY = "portfolio/cms/site-content.json";
+const ADMIN_COOKIE = "portfolio_admin";
+const ADMIN_SESSION_SECONDS = 8 * 60 * 60;
+const CMS_IMAGE_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
+
+function base64UrlEncode(value) {
+  const bytes = new TextEncoder().encode(value);
+  let binary = "";
+  for (let index = 0; index < bytes.length; index += 1) binary += String.fromCharCode(bytes[index]);
+  return btoa(binary).replace(/=/g, "").replace(/\\+/g, "-").replace(/\\//g, "_");
+}
+
+function base64UrlDecode(value) {
+  const normalized = String(value || "").replace(/-/g, "+").replace(/_/g, "/");
+  const binary = atob(normalized + "=".repeat((4 - normalized.length % 4) % 4));
+  const bytes = new Uint8Array(binary.length);
+  for (let index = 0; index < binary.length; index += 1) bytes[index] = binary.charCodeAt(index);
+  return new TextDecoder().decode(bytes);
+}
+
+function safeEqual(left, right) {
+  const a = String(left || "");
+  const b = String(right || "");
+  let difference = a.length ^ b.length;
+  const length = Math.max(a.length, b.length);
+  for (let index = 0; index < length; index += 1) {
+    difference |= (a.charCodeAt(index % (a.length || 1)) || 0) ^
+      (b.charCodeAt(index % (b.length || 1)) || 0);
+  }
+  return difference === 0;
+}
+
+async function signAdminPayload(payload, secret) {
+  const key = await crypto.subtle.importKey(
+    "raw",
+    new TextEncoder().encode(secret),
+    { name: "HMAC", hash: "SHA-256" },
+    false,
+    ["sign"]
+  );
+  const signature = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(payload));
+  return base64UrlEncode(String.fromCharCode(...new Uint8Array(signature)));
+}
+
+async function createAdminToken(secret) {
+  const payload = base64UrlEncode(JSON.stringify({
+    exp: Date.now() + ADMIN_SESSION_SECONDS * 1000,
+    nonce: crypto.randomUUID()
+  }));
+  const signature = await signAdminPayload(payload, secret);
+  return payload + "." + signature;
+}
+
+function readAdminCookie(request) {
+  const cookieHeader = request.headers.get("cookie") || "";
+  const match = cookieHeader.split(";").map((part) => part.trim())
+    .find((part) => part.startsWith(ADMIN_COOKIE + "="));
+  return match ? match.slice(ADMIN_COOKIE.length + 1) : "";
+}
+
+async function isAdminRequest(request, env) {
+  const secret = env.PORTFOLIO_SESSION_SECRET;
+  if (!secret) return false;
+  const token = readAdminCookie(request);
+  const parts = token.split(".");
+  if (parts.length !== 2 || !parts[0] || !parts[1]) return false;
+  try {
+    const expected = await signAdminPayload(parts[0], secret);
+    if (!safeEqual(expected, parts[1])) return false;
+    const payload = JSON.parse(base64UrlDecode(parts[0]));
+    return Boolean(payload && Number(payload.exp) > Date.now());
+  } catch {
+    return false;
+  }
+}
+
+function isSamePortfolioOrigin(request, incoming) {
+  const origin = request.headers.get("origin");
+  if (origin) return origin === incoming.origin;
+  const referer = request.headers.get("referer");
+  try {
+    return Boolean(referer) && new URL(referer).origin === incoming.origin;
+  } catch {
+    return false;
+  }
+}
+
+function adminJson(payload, status = 200, cookie = null) {
+  const headers = new Headers({
+    "content-type": "application/json; charset=utf-8",
+    "cache-control": "no-store, max-age=0",
+    "x-content-type-options": "nosniff"
+  });
+  if (cookie) headers.append("set-cookie", cookie);
+  return new Response(JSON.stringify(payload), { status, headers });
+}
+
+async function readPortfolioFields(env) {
+  const saved = await readJson(env.PORTFOLIO_SHOTS, PORTFOLIO_CONTENT_KEY, { fields: {} });
+  return saved && saved.fields && typeof saved.fields === "object" ? saved.fields : {};
+}
+
+function validCmsImageUrl(value) {
+  if (typeof value !== "string" || value.length > 2048) return false;
+  if (value.startsWith("/assets/") && !value.includes("..")) return true;
+  try {
+    const parsed = new URL(value);
+    return parsed.protocol === "https:";
+  } catch {
+    return false;
+  }
+}
+
+function sanitizePortfolioFields(input) {
+  if (!input || typeof input !== "object" || Array.isArray(input)) return null;
+  const fields = {};
+  for (const [key, rawValue] of Object.entries(input)) {
+    if (!/^(text|image)\\.[a-zA-Z0-9_.-]{1,110}$/.test(key)) continue;
+    if (typeof rawValue !== "string") continue;
+    if (key.startsWith("text.")) {
+      fields[key] = rawValue.slice(0, 5000);
+    } else if (key.startsWith("image.") && (!rawValue || validCmsImageUrl(rawValue))) {
+      fields[key] = rawValue;
+    }
+  }
+  return fields;
+}
+
+async function portfolioContentRoute(request, env, incoming) {
+  if (request.method === "GET") {
+    return adminJson({ fields: await readPortfolioFields(env) });
+  }
+  if (request.method !== "POST") return adminJson({ error: "Method not allowed." }, 405);
+  if (!isSamePortfolioOrigin(request, incoming)) return adminJson({ error: "Origin not allowed." }, 403);
+  if (!(await isAdminRequest(request, env))) return adminJson({ error: "Admin session expired. Sign in again." }, 401);
+  let body;
+  try {
+    body = await request.json();
+  } catch {
+    return adminJson({ error: "Invalid content payload." }, 400);
+  }
+  const fields = sanitizePortfolioFields(body && body.fields);
+  if (!fields) return adminJson({ error: "Content fields must be an object." }, 400);
+  await writeJson(env.PORTFOLIO_SHOTS, PORTFOLIO_CONTENT_KEY, {
+    fields,
+    updatedAt: new Date().toISOString()
+  });
+  return adminJson({ saved: true, fields, updatedAt: new Date().toISOString() });
+}
+
+async function portfolioAdminRoute(request, env, incoming) {
+  if (request.method === "GET" && incoming.pathname.endsWith("/session")) {
+    return adminJson({ authenticated: await isAdminRequest(request, env) });
+  }
+  if (request.method !== "POST") return adminJson({ error: "Method not allowed." }, 405);
+  if (!isSamePortfolioOrigin(request, incoming)) return adminJson({ error: "Origin not allowed." }, 403);
+
+  if (incoming.pathname.endsWith("/logout")) {
+    return adminJson({ loggedOut: true }, 200,
+      ADMIN_COOKIE + "=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Strict");
+  }
+
+  if (!env.PORTFOLIO_ADMIN_PASSWORD || !env.PORTFOLIO_SESSION_SECRET) {
+    return adminJson({ error: "Admin access is not configured on the server." }, 503);
+  }
+  let body;
+  try {
+    body = await request.json();
+  } catch {
+    return adminJson({ error: "Invalid sign-in request." }, 400);
+  }
+  const supplied = String(body && body.password || "");
+  if (!safeEqual(supplied, env.PORTFOLIO_ADMIN_PASSWORD)) {
+    return adminJson({ error: "Incorrect password." }, 401);
+  }
+  const token = await createAdminToken(env.PORTFOLIO_SESSION_SECRET);
+  return adminJson({ authenticated: true }, 200,
+    ADMIN_COOKIE + "=" + token + "; Path=/; Max-Age=" + ADMIN_SESSION_SECONDS +
+    "; HttpOnly; Secure; SameSite=Strict");
+}
+
+async function portfolioMediaUploadRoute(request, env, incoming) {
+  if (request.method !== "POST") return adminJson({ error: "Method not allowed." }, 405);
+  if (!isSamePortfolioOrigin(request, incoming)) return adminJson({ error: "Origin not allowed." }, 403);
+  if (!(await isAdminRequest(request, env))) return adminJson({ error: "Admin session expired. Sign in again." }, 401);
+  let body;
+  try {
+    body = await request.json();
+  } catch {
+    return adminJson({ error: "Invalid image upload." }, 400);
+  }
+  const contentType = String(body && body.contentType || "").toLowerCase();
+  const data = String(body && body.data || "");
+  if (!CMS_IMAGE_TYPES.has(contentType) || !data || data.length > 7 * 1024 * 1024) {
+    return adminJson({ error: "Use a JPG, PNG or WebP image under 5 MB." }, 400);
+  }
+  let bytes;
+  try {
+    const binary = atob(data);
+    if (binary.length > 5 * 1024 * 1024) return adminJson({ error: "Images must be 5 MB or smaller." }, 413);
+    bytes = new Uint8Array(binary.length);
+    for (let index = 0; index < binary.length; index += 1) bytes[index] = binary.charCodeAt(index);
+  } catch {
+    return adminJson({ error: "The image data could not be decoded." }, 400);
+  }
+  const extension = contentType === "image/jpeg" ? "jpg" : contentType === "image/png" ? "png" : "webp";
+  const objectKey = "portfolio/cms/uploads/" + crypto.randomUUID() + "." + extension;
+  await env.PORTFOLIO_SHOTS.put(objectKey, bytes, {
+    httpMetadata: {
+      contentType,
+      cacheControl: "public, max-age=31536000, immutable"
+    }
+  });
+  const verified = await env.PORTFOLIO_SHOTS.head(objectKey);
+  if (!verified || verified.size !== bytes.byteLength) {
+    await env.PORTFOLIO_SHOTS.delete(objectKey);
+    return adminJson({ error: "The uploaded image could not be verified." }, 502);
+  }
+  return adminJson({ uploaded: true, url: PUBLIC_SHOTS + "/" + objectKey });
+}
+
 export default {
   async scheduled(controller, env, ctx) {
     const scheduledTime = controller && controller.scheduledTime ? controller.scheduledTime : Date.now();
@@ -748,6 +970,20 @@ export default {
   },
   async fetch(request, env) {
     const incoming = new URL(request.url);
+
+    if (incoming.pathname === "/api/portfolio/admin/login" ||
+        incoming.pathname === "/api/portfolio/admin/session" ||
+        incoming.pathname === "/api/portfolio/admin/logout") {
+      return portfolioAdminRoute(request, env, incoming);
+    }
+
+    if (incoming.pathname === "/api/portfolio/content") {
+      return portfolioContentRoute(request, env, incoming);
+    }
+
+    if (incoming.pathname === "/api/portfolio/media/upload") {
+      return portfolioMediaUploadRoute(request, env, incoming);
+    }
 
     if (incoming.pathname === "/api/visitor-location" && request.method === "GET") {
       return visitorLocation(request);
