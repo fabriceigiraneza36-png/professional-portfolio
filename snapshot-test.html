@@ -1,0 +1,5 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Internal snapshot capture check</title>
+<style>body{margin:0;background:#000;color:#fff;font:16px system-ui;display:grid;min-height:100vh;place-items:center;padding:24px}main{max-width:480px;border:1px solid #444;padding:28px}button{background:#fff;color:#000;border:0;padding:14px 20px;font-weight:700;cursor:pointer}p{color:#aaa;line-height:1.6;font-size:14px}</style></head>
+<body><main><h1>Daily screenshot capture test</h1><p>This temporary internal page submits a same-origin request to generate today's Altuvera Contact screenshot. It does not submit a customer message or change booking data.</p>
+<form method="post" action="/api/workshots/contact-daily/refresh?force=1"><button type="submit">Generate and verify today's screenshot</button></form></main></body></html>
