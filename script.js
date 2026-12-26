@@ -5,8 +5,18 @@ const pageNames = ["hero", "about", "posts", "company", "certificates", "locatio
 let activePage = "hero";
 const pageHistory = ["hero"];
 let toastTimer = 0;
+let adminPosts = [];
+let pendingAdminPostImage = null;
+let pendingAdminPostPreviewUrl = "";
+let adminPostPreviewToken = 0;
+let adminPostPreviewTimer = 0;
 const $ = (selector, root = document) => root.querySelector(selector);
 const selectorAll = (selector, root = document) => Array.from(root.querySelectorAll(selector));
+
+// Stop accidental native navigation even if the publisher's async handler is unavailable.
+document.addEventListener("submit", event => {
+  if (event.target && event.target.id === "adminPostForm") event.preventDefault();
+}, true);
 
 
 // Interactive map helpers. Map and geocoding are loaded only when the relevant
@@ -493,7 +503,7 @@ function updateClock() {
 updateClock();
 window.setInterval(updateClock, 1000);
 
-// Refined home typewriter: staggered character entry, readable pauses and a soft phrase transition.
+// Staggered per-letter reveal replaces the old character-by-character typing cursor.
 const taglineSets = [
   ["Dreaming big. Building bigger.", "Turning visions into reality.", "Innovation is my language."],
   ["Where passion meets purpose.", "Crafting experiences that inspire.", "Let's create something extraordinary."],
@@ -503,78 +513,73 @@ let taglineIndex = 0;
 let typewriterTimer = 0;
 let typewriterGeneration = 0;
 const typewriterReducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+function revealPhrase(node, phrase, lineIndex) {
+  node.replaceChildren();
+  node.setAttribute("aria-label", phrase);
+  node.classList.remove("is-changing", "is-typing", "is-complete", "is-revealing");
+  if (typewriterReducedMotion) {
+    node.textContent = phrase;
+    return;
+  }
+  const fragment = document.createDocumentFragment();
+  Array.from(phrase).forEach((character, index) => {
+    const letter = document.createElement("span");
+    letter.className = "text-reveal-char";
+    letter.textContent = character === " " ? "\u00a0" : character;
+    letter.setAttribute("aria-hidden", "true");
+    letter.style.animationDelay = (lineIndex * 115 + index * 21) + "ms";
+    fragment.appendChild(letter);
+  });
+  node.appendChild(fragment);
+  node.classList.add("is-revealing");
+}
+
 function typewriterSequence() {
   const nodes = [$("#twA"), $("#twB"), $("#twC")];
   if (!nodes.every(Boolean)) return;
   window.clearTimeout(typewriterTimer);
   const generation = ++typewriterGeneration;
-
   if (typewriterReducedMotion) {
-    nodes.forEach((node, index) => {
-      node.classList.remove("is-typing", "is-changing", "is-complete");
-      node.textContent = taglineSets[0][index];
-    });
+    nodes.forEach((node, index) => revealPhrase(node, taglineSets[0][index], index));
     return;
   }
 
-  const typeCurrentSet = () => {
+  const revealCurrentSet = () => {
     if (generation !== typewriterGeneration) return;
-    const phrases = taglineSets[taglineIndex];
-    nodes.forEach(node => {
-      node.classList.remove("is-typing", "is-complete");
-      node.classList.add("is-changing");
-      node.textContent = "";
-    });
+    if (document.hidden) {
+      typewriterTimer = window.setTimeout(revealCurrentSet, 500);
+      return;
+    }
+    nodes.forEach(node => node.classList.add("is-changing"));
     typewriterTimer = window.setTimeout(() => {
       if (generation !== typewriterGeneration) return;
-      nodes.forEach(node => node.classList.remove("is-changing"));
-      let line = 0;
-      let char = 0;
-
-      const typeNext = () => {
+      const phrases = taglineSets[taglineIndex];
+      nodes.forEach((node, index) => revealPhrase(node, phrases[index], index));
+      typewriterTimer = window.setTimeout(() => {
         if (generation !== typewriterGeneration) return;
-        if (document.hidden) {
-          typewriterTimer = window.setTimeout(typeNext, 500);
-          return;
-        }
-        if (line >= nodes.length) {
-          typewriterTimer = window.setTimeout(() => {
-            if (generation !== typewriterGeneration) return;
-            nodes.forEach(node => node.classList.add("is-changing"));
-            typewriterTimer = window.setTimeout(() => {
-              if (generation !== typewriterGeneration) return;
-              taglineIndex = (taglineIndex + 1) % taglineSets.length;
-              typeCurrentSet();
-            }, 320);
-          }, 2800);
-          return;
-        }
-
-        const node = nodes[line];
-        const phrase = phrases[line];
-        node.classList.add("is-typing");
-        node.textContent = phrase.slice(0, char + 1);
-        char += 1;
-
-        if (char >= phrase.length) {
-          node.classList.remove("is-typing");
-          node.classList.add("is-complete");
-          line += 1;
-          char = 0;
-          typewriterTimer = window.setTimeout(typeNext, 340);
-          return;
-        }
-
-        const nextCharacter = phrase[char] || "";
-        const punctuationPause = /[.,!?;:]/.test(phrase[char - 1] || "") ? 115 : 0;
-        const spacePause = nextCharacter === " " ? 17 : 0;
-        typewriterTimer = window.setTimeout(typeNext, 35 + spacePause + punctuationPause);
-      };
-      typeNext();
-    }, 260);
+        nodes.forEach(node => node.classList.add("is-changing"));
+        typewriterTimer = window.setTimeout(() => {
+          if (generation !== typewriterGeneration) return;
+          taglineIndex = (taglineIndex + 1) % taglineSets.length;
+          revealCurrentSet();
+        }, 220);
+      }, 3900);
+    }, 210);
   };
+  revealCurrentSet();
+}
 
-  typeCurrentSet();
+function syncTypewriterCopy(fields) {
+  const keys = ["hero.type1", "hero.type2", "hero.type3"];
+  const next = keys.map((key, index) => {
+    const value = fields && typeof fields[key] === "string" ? fields[key].trim() : "";
+    return value || taglineSets[0][index];
+  });
+  const changed = next.some((phrase, index) => phrase !== taglineSets[0][index]);
+  if (!changed) return;
+  taglineSets[0] = next;
+  if (taglineIndex === 0) typewriterSequence();
 }
 typewriterSequence();
 document.addEventListener("visibilitychange", () => {
@@ -596,6 +601,7 @@ function applyCmsFields(fields) {
     if (typeof cmsFields[key] === "string" && cmsFields[key]) element.src = cmsFields[key];
   });
   syncContactActions();
+  syncTypewriterCopy(fields);
   if (activePage === "location") renderPublicLocationMap();
 }
 function syncContactActions() {
@@ -862,6 +868,7 @@ let postsObserver = null;
 let postsUserActiveUntil = 0;
 let postsRenderIds = "";
 let visitorIdentityCache = "";
+const postNumberTimers = new WeakMap();
 let postDetailModal = null;
 let activePostDetailId = "";
 let postDetailReturnFocus = null;
@@ -915,21 +922,51 @@ function makePostAction(iconClass, label, action, count, liked) {
   button.appendChild(value);
   return button;
 }
-function makePostCard(post) {
+function markPostCardImageReady(card, image) {
+  if (!card || !image || card.dataset.imageReady === "true" ||
+      !image.naturalWidth || !image.naturalHeight) return;
+  card.dataset.imageReady = "true";
+  const media = card.querySelector(".post-media");
+  if (media) {
+    media.classList.remove("is-loading", "is-error");
+    media.classList.add("is-loaded");
+  }
+  if (card.dataset.inView === "true") activatePostCard(card);
+}
+
+function makePostCard(post, index = 0) {
   const card = makePostNode("article", "post-card");
   card.dataset.postId = post.id;
+  card.dataset.imageReady = "false";
+  card.dataset.inView = "false";
 
-  const media = makePostNode("button", "post-media");
+  const media = makePostNode("button", "post-media is-loading");
   media.type = "button";
   media.dataset.postOpen = "true";
   media.setAttribute("aria-label", "Open photo");
   const image = document.createElement("img");
-  image.src = post.image;
   image.alt = "Photo shared by Fabrice IGIRANEZA";
-  image.loading = "lazy";
+  image.loading = index < 3 ? "eager" : "lazy";
   image.decoding = "async";
+  image.fetchPriority = index === 0 ? "high" : index < 3 ? "auto" : "low";
+  image.addEventListener("load", async () => {
+    try {
+      if (typeof image.decode === "function") await image.decode();
+    } catch (error) {
+      // Keep a naturally sized image if decode() is unavailable.
+    }
+    markPostCardImageReady(card, image);
+  }, { once: true });
+  image.addEventListener("error", () => {
+    media.classList.remove("is-loading", "is-loaded");
+    media.classList.add("is-error");
+  }, { once: true });
+  image.src = post.image;
+  if (image.complete) {
+    if (image.naturalWidth > 0) markPostCardImageReady(card, image);
+    else media.classList.remove("is-loading");
+  }
   media.appendChild(image);
-
   card.appendChild(media);
   return card;
 }
@@ -1039,19 +1076,72 @@ function ensurePostDetailModal() {
   postDetailModal = modal;
   return modal;
 }
+function resetPostDetailCounters(modal) {
+  modal.querySelectorAll("[data-stat]").forEach(element => {
+    const timer = postNumberTimers.get(element);
+    if (timer) window.clearTimeout(timer);
+    element.classList.remove("is-rolling", "is-roll-up", "is-roll-down");
+    element.dataset.count = "0";
+    element.dataset.displayCount = "0";
+    element.textContent = "0";
+  });
+}
+
 function openPostDetail(post, trigger) {
   if (!post || !post.image) return;
+  const currentPost = portfolioPosts.find(item => item.id === post.id) || post;
   const modal = ensurePostDetailModal();
-  activePostDetailId = post.id;
-  modal.dataset.postId = post.id;
+  activePostDetailId = currentPost.id;
+  modal.dataset.postId = currentPost.id;
   postDetailReturnFocus = trigger || document.activeElement;
   const image = modal.querySelector(".post-detail-image");
-  image.src = post.image;
+  const media = modal.querySelector(".post-detail-media");
+  image.onload = null;
+  image.onerror = null;
+  image.removeAttribute("src");
   image.alt = "Photo shared by Fabrice IGIRANEZA";
+  image.loading = "eager";
+  image.decoding = "async";
+  image.fetchPriority = "high";
+  media.classList.remove("is-loaded", "is-error");
+  media.classList.add("is-loading");
+  media.setAttribute("aria-busy", "true");
   modal._postSnapshot = { comments: -1 };
+  resetPostDetailCounters(modal);
   modal.hidden = false;
   document.body.classList.add("post-detail-open");
-  updatePostCard(null, post, false);
+
+  let settled = false;
+  const markLoaded = async () => {
+    if (settled) return;
+    settled = true;
+    try {
+      if (typeof image.decode === "function") await image.decode();
+    } catch (error) {
+      // Retain the image if the browser already reports its dimensions.
+    }
+    if (activePostDetailId !== currentPost.id || modal.hidden) return;
+    media.classList.remove("is-loading", "is-error");
+    media.classList.add("is-loaded");
+    media.setAttribute("aria-busy", "false");
+    const latestPost = portfolioPosts.find(item => item.id === currentPost.id) || currentPost;
+    updatePostCard(null, latestPost, true);
+  };
+  const markFailed = () => {
+    if (settled) return;
+    settled = true;
+    media.classList.remove("is-loading", "is-loaded");
+    media.classList.add("is-error");
+    media.setAttribute("aria-busy", "false");
+  };
+  image.addEventListener("load", markLoaded, { once: true });
+  image.addEventListener("error", markFailed, { once: true });
+  image.src = currentPost.image;
+  if (image.complete) {
+    if (image.naturalWidth > 0) markLoaded();
+    else markFailed();
+  }
+
   requestAnimationFrame(() => {
     const close = modal.querySelector(".post-detail-close");
     if (close) close.focus({ preventScroll: true });
@@ -1086,27 +1176,63 @@ function renderPostComments(container, comments) {
   }
 }
 function animatePostNumber(element, target, animate) {
-  const value = Math.max(0, Number(target) || 0);
-  const previous = Number(element.dataset.count || 0);
+  const value = Math.max(0, Math.floor(Number(target) || 0));
+  const runningTimer = postNumberTimers.get(element);
+  if (runningTimer) window.clearTimeout(runningTimer);
   element.dataset.count = String(value);
-  if (!animate || previous === value) {
+  let displayed = Math.max(0, Math.floor(Number(element.dataset.displayCount ?? "0") || 0));
+
+  if (!animate || displayed === value) {
+    element.classList.remove("is-rolling", "is-roll-up", "is-roll-down");
     element.textContent = shortPostCount(value);
+    element.dataset.displayCount = String(value);
     return;
   }
-  const start = performance.now();
-  const duration = 620;
-  const from = previous;
-  const draw = now => {
-    const progress = Math.min(1, (now - start) / duration);
-    const eased = 1 - Math.pow(1 - progress, 3);
-    const current = Math.round(from + (value - from) * eased);
-    element.textContent = shortPostCount(current);
-    if (progress < 1) requestAnimationFrame(draw);
+
+  const direction = value > displayed ? 1 : -1;
+  const distance = Math.abs(value - displayed);
+  const stepDelay = Math.max(36, Math.min(105, 1000 / Math.min(distance, 24)));
+  const transitionMs = Math.max(28, Math.min(88, stepDelay - 4));
+
+  const step = () => {
+    if (!element.isConnected) return;
+    if (displayed === value) {
+      element.classList.remove("is-rolling", "is-roll-up", "is-roll-down");
+      element.textContent = shortPostCount(value);
+      element.dataset.displayCount = String(value);
+      return;
+    }
+
+    const next = displayed + direction;
+    const outgoing = document.createElement("span");
+    outgoing.className = "post-count-step post-count-current";
+    outgoing.textContent = shortPostCount(displayed);
+    const incoming = document.createElement("span");
+    incoming.className = "post-count-step post-count-next";
+    incoming.textContent = shortPostCount(next);
+    element.replaceChildren(outgoing, incoming);
+    element.style.setProperty("--count-roll-duration", transitionMs + "ms");
+    element.classList.remove("is-rolling", "is-roll-up", "is-roll-down");
+    element.classList.add(direction > 0 ? "is-roll-up" : "is-roll-down");
+    requestAnimationFrame(() => element.classList.add("is-rolling"));
+
+    const transitionTimer = window.setTimeout(() => {
+      displayed = next;
+      element.dataset.displayCount = String(displayed);
+      element.classList.remove("is-rolling", "is-roll-up", "is-roll-down");
+      element.textContent = shortPostCount(displayed);
+      const pause = Math.max(0, stepDelay - transitionMs);
+      const nextTimer = window.setTimeout(step, pause);
+      postNumberTimers.set(element, nextTimer);
+    }, transitionMs);
+    postNumberTimers.set(element, transitionTimer);
   };
-  requestAnimationFrame(draw);
+  step();
 }
 function updatePostCard(card, post, animate) {
-  if (!postDetailModal || postDetailModal.hidden || activePostDetailId !== post.id) return;
+  const detailMedia = postDetailModal && postDetailModal.querySelector(".post-detail-media");
+  if (!postDetailModal || postDetailModal.hidden || activePostDetailId !== post.id ||
+      !detailMedia || !detailMedia.classList.contains("is-loaded")) return;
   const values = { likes: post.likes, comments: (post.comments || []).length, views: post.views };
   Object.keys(values).forEach(key => {
     const node = postDetailModal.querySelector('[data-stat="' + key + '"]');
@@ -1128,26 +1254,35 @@ function updatePostCard(card, post, animate) {
     postDetailModal._postSnapshot = { comments: (post.comments || []).length };
   }
 }
+function activatePostCard(card) {
+  if (!card || card.dataset.imageReady !== "true" || card.dataset.inView !== "true") return;
+  if (!card.dataset.statsAnimated) {
+    card.dataset.statsAnimated = "true";
+    const post = portfolioPosts.find(item => item.id === card.dataset.postId);
+    if (post) updatePostCard(card, post, true);
+  }
+  if (card.dataset.viewRecorded === "true") return;
+  card.dataset.viewRecorded = "true";
+  const seenKey = "altuvera-post-viewed-" + card.dataset.postId;
+  let alreadySeen = false;
+  try { alreadySeen = sessionStorage.getItem(seenKey) === "1"; } catch (error) {}
+  if (!alreadySeen) {
+    try { sessionStorage.setItem(seenKey, "1"); } catch (error) {}
+    recordPostView(card.dataset.postId);
+  }
+}
+
 function observePostCards() {
   if (postsObserver) postsObserver.disconnect();
   if (!postsFeed || !("IntersectionObserver" in window)) return;
   postsObserver = new IntersectionObserver(entries => {
     entries.forEach(entry => {
       const card = entry.target;
-      if (entry.isIntersecting && entry.intersectionRatio >= 0.56) {
+      const inView = entry.isIntersecting && entry.intersectionRatio >= 0.56;
+      card.dataset.inView = inView ? "true" : "false";
+      if (inView) {
         card.classList.add("is-active");
-        if (!card.dataset.statsAnimated) {
-          card.dataset.statsAnimated = "true";
-          const post = portfolioPosts.find(item => item.id === card.dataset.postId);
-          if (post) updatePostCard(card, post, true);
-        }
-        const seenKey = "altuvera-post-viewed-" + card.dataset.postId;
-        let alreadySeen = false;
-        try { alreadySeen = sessionStorage.getItem(seenKey) === "1"; } catch (error) {}
-        if (!alreadySeen) {
-          try { sessionStorage.setItem(seenKey, "1"); } catch (error) {}
-          recordPostView(card.dataset.postId);
-        }
+        activatePostCard(card);
       } else {
         card.classList.remove("is-active");
       }
@@ -1199,7 +1334,7 @@ function renderPosts() {
   }
   postsRenderIds = ids;
   postsFeed.replaceChildren();
-  portfolioPosts.forEach(post => postsFeed.appendChild(makePostCard(post)));
+  portfolioPosts.forEach((post, index) => postsFeed.appendChild(makePostCard(post, index)));
   if (postsStatus) postsStatus.textContent = portfolioPosts.length + (portfolioPosts.length === 1 ? " published moment" : " published moments");
   if (postsEmpty) postsEmpty.hidden = portfolioPosts.length !== 0;
   postsFeed.hidden = portfolioPosts.length === 0;
@@ -1406,12 +1541,6 @@ document.addEventListener("visibilitychange", () => {
 });
 
 // Admin post publisher. Uploaded images are stored in the portfolio's R2 media store.
-let adminPosts = [];
-let pendingAdminPostImage = null;
-let pendingAdminPostPreviewUrl = "";
-let adminPostPreviewToken = 0;
-let adminPostPreviewTimer = 0;
-
 function setAdminPostPublishButton(loading, label) {
   const button = $("#adminPostPublish");
   if (!button) return;
@@ -1487,6 +1616,9 @@ function setAdminPostPreview(source, isObjectUrl = false) {
   if (!wrapper || !image) return;
 
   wrapper.classList.remove("is-loading", "is-ready", "is-invalid");
+  image.decoding = "async";
+  image.loading = "eager";
+  image.fetchPriority = "high";
   if (!source) {
     image.onload = null;
     image.onerror = null;
@@ -1497,7 +1629,11 @@ function setAdminPostPreview(source, isObjectUrl = false) {
 
   wrapper.hidden = false;
   wrapper.classList.add("is-loading");
-  image.onload = () => {
+  image.onload = async () => {
+    if (token !== adminPostPreviewToken) return;
+    try {
+      if (typeof image.decode === "function") await image.decode();
+    } catch (error) {}
     if (token !== adminPostPreviewToken) return;
     wrapper.classList.remove("is-loading", "is-invalid");
     wrapper.classList.add("is-ready");
@@ -1637,7 +1773,7 @@ $("#adminPostImage")?.addEventListener("input", event => {
       if ($("#adminPostImage")?.value.trim() === value && !pendingAdminPostImage) {
         setAdminPostPreview(value);
       }
-    }, 350);
+    }, 140);
   } catch (error) {
     setAdminPostPreview("");
   }
