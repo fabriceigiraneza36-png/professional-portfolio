@@ -587,7 +587,16 @@ async function captureDailyContactScreenshot(env, scheduledTime = Date.now(), fo
 
 async function refreshDailyContactScreenshot(request, env, incoming) {
   const origin = request.headers.get("origin");
-  if (origin !== incoming.origin) return jsonResponse({ error: "Origin not allowed." }, 403);
+  const referer = request.headers.get("referer");
+  let refererOrigin = "";
+  try {
+    refererOrigin = referer ? new URL(referer).origin : "";
+  } catch {
+    refererOrigin = "";
+  }
+  const allowedOrigin = origin === incoming.origin ||
+    ((origin === null || origin === "null") && refererOrigin === incoming.origin);
+  if (!allowedOrigin) return jsonResponse({ error: "Origin not allowed." }, 403);
   try {
     const force = incoming.searchParams.get("force") === "1";
     const result = await captureDailyContactScreenshot(env, Date.now(), force);
