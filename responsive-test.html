@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Responsive QA Matrix</title>
+<style>
+*{box-sizing:border-box}body{margin:0;padding:24px;background:#050505;color:#eee;font:14px/1.5 system-ui,sans-serif}
+main{max-width:900px;margin:auto}h1{font:34px/1.1 Georgia,serif}p{color:#aaa}
+button{background:#d98555;color:#160c06;border:0;padding:13px 18px;font-weight:700;cursor:pointer}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#111;border:1px solid #333;padding:16px;min-height:180px}
+iframe{position:absolute;left:-9999px;top:0;border:0;visibility:hidden}
+</style></head><body>
+<main>
+<p>ONE-TIME RESPONSIVE VERIFICATION</p><h1>Portfolio Viewport Matrix</h1>
+<p>Runs six portfolio states at 390, 320, 240 and 160 CSS pixels wide. Reports viewport/document widths, overflow, and clipped interactive controls. No data or form submissions.</p>
+<button id="run" type="button">Run viewport matrix</button>
+<pre id="out">Ready.</pre>
+</main>
+<script>
+const out=document.getElementById("out"),run=document.getElementById("run");
+const delay=ms=>new Promise(r=>setTimeout(r,ms));
+const widths=[390,320,240,160];
+const heights={390:844,320:640,240:320,160:256};
+const steps=[
+ {name:"Hero",go:null},
+ {name:"About",go:"about"},
+ {name:"Company",go:"company"},
+ {name:"Certificates",go:"certificates"},
+ {name:"Location",go:"location"},
+ {name:"Hero return",go:"hero"},
+ {name:"Contact",go:"contact"}
+];
+function inspect(doc,expected){
+ const active=doc.querySelector(".pg.on");
+ const de=doc.documentElement,body=doc.body;
+ const width=doc.defaultView.innerWidth;
+ const deWidth=de.scrollWidth,bodyWidth=body.scrollWidth;
+ const clipped=[];
+ if(active){
+  active.querySelectorAll("button,a,[role=button],[data-go]").forEach(el=>{
+   const cs=doc.defaultView.getComputedStyle(el),r=el.getBoundingClientRect();
+   if(cs.display==="none"||cs.visibility==="hidden"||r.width===0||r.height===0)return;
+   if(r.left < -1 || r.right > width+1) clipped.push({
+    text:(el.innerText||el.getAttribute("aria-label")||el.getAttribute("title")||el.dataset.go||el.tagName).trim().replace(/\s+/g," ").slice(0,34),
+    left:Math.round(r.left),right:Math.round(r.right),w:Math.round(r.width)
+   });
+  });
+ }
+ return {
+  step:expected,active:active?.dataset.page||"none",
+  viewportWidth:width,documentWidth:deWidth,bodyWidth,
+  horizontalOverflow:deWidth>width+1||bodyWidth>width+1,
+  clippedControls:clipped.slice(0,8)
+ };
+}
+run.addEventListener("click",async()=>{
+ run.disabled=true;out.textContent="Running…";
+ const results=[];
+ let frame;
+ try{
+  for(const width of widths){
+   frame=document.createElement("iframe");
+   frame.title="Responsive test "+width;
+   frame.style.width=width+"px";frame.style.height=heights[width]+"px";
+   document.body.appendChild(frame);
+   await new Promise((resolve,reject)=>{
+    const timer=setTimeout(()=>reject(new Error("Iframe load timeout at "+width+"px")),25000);
+    frame.addEventListener("load",()=>{clearTimeout(timer);resolve()},{once:true});
+    frame.src="/";
+   });
+   await delay(6500);
+   const w=frame.contentWindow,d=frame.contentDocument;
+   try{await d.fonts.ready}catch{}
+   for(const step of steps){
+    if(step.go){
+     const el=Array.from(d.querySelectorAll('[data-go="'+step.go+'"]')).find(node=>{
+      const r=node.getBoundingClientRect(),s=w.getComputedStyle(node);
+      return s.display!=="none"&&s.visibility!=="hidden"&&r.width>0&&r.height>0;
+     });
+     if(!el){results.push({viewport:width,step:step.name,error:"Navigation control not found: "+step.go});continue;}
+     el.click();await delay(520);
+    }else await delay(250);
+    const item=inspect(d,step.name);
+    results.push(item);
+   }
+   frame.remove();frame=null;
+  }
+  const failed=results.filter(x=>x.error||x.horizontalOverflow||(x.clippedControls&&x.clippedControls.length));
+  out.textContent=JSON.stringify({status:failed.length?"issues-found":"pass",testedWidths:widths.map(width=>({width,height:heights[width]})),statesPerWidth:steps.map(x=>x.name),results,summary:{checks:results.length,failures:failed.length}},null,2);
+ }catch(error){out.textContent=JSON.stringify({error:String(error),results},null,2)}
+ finally{if(frame)frame.remove();run.disabled=false}
+});
+</script></body></html>
