@@ -1777,3 +1777,44 @@ img{max-width:100%}
   .btn,.post-card,.post-media img,.admin-post-upload,.admin-post-reset{transition:none!important}
   html{scroll-behavior:auto}
 }
+
+
+/* Consistent page-entry motion: each destination reveals its main content in sequence. */
+.page-entry-item {
+  animation: portfolio-page-content-enter .76s cubic-bezier(.2,.78,.2,1) both;
+  animation-delay: calc(var(--page-entry-index, 0) * 72ms);
+}
+@keyframes portfolio-page-content-enter {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 24px, 0) scale(.986);
+    filter: blur(7px);
+  }
+  68% {
+    opacity: 1;
+    filter: blur(0);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+    filter: blur(0);
+  }
+}
+
+/* Sharper baseline alignment for the refreshed icon set. */
+i[class*="fa-"] {
+  display: inline-block;
+  flex: 0 0 auto;
+  line-height: 1;
+  vertical-align: -0.08em;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: geometricPrecision;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .page-entry-item {
+    animation: none !important;
+    filter: none !important;
+    transform: none !important;
+  }
+}
