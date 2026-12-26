@@ -25,7 +25,7 @@ let selectedAdminLocation = null;
 let adminReverseController = null;
 let adminReverseTimer = 0;
 let adminLocationSelectionVersion = 0;
-let adminGeoPermissionStatus = null;
+const ADMIN_LOCATION_BLOCKED_ATTEMPTS_KEY = "portfolio-location-blocked-attempts-v1";
 const adminReverseCache = new Map();
 
 function loadLocationMapLibrary() {
@@ -108,7 +108,10 @@ function showAdminLocationSelection(location) {
 
 function setAdminLocationStatus(message) {
   const status = $("#adminLocationStatus");
-  if (status) status.textContent = message;
+  if (!status) return;
+  const value = String(message || "").trim();
+  status.textContent = value;
+  status.hidden = !value;
 }
 
 async function reverseGeocodeAdminLocation(lat, lng, selectionVersion) {
@@ -234,93 +237,85 @@ async function saveAdminProfileLocation() {
   }
 }
 
-function adminLocationPermissionHelp() {
-  return "Location is blocked for this site. Open the browser's site permissions, set Location to Allow, and check that Location services are enabled on your device. You can still choose a point on the map.";
-}
-async function readAdminLocationPermission() {
-  if (!navigator.geolocation) return "unsupported";
-  if (!navigator.permissions || typeof navigator.permissions.query !== "function") return "unknown";
-  try {
-    adminGeoPermissionStatus = await navigator.permissions.query({ name: "geolocation" });
-    if (adminGeoPermissionStatus && !adminGeoPermissionStatus._portfolioLocationBound) {
-      adminGeoPermissionStatus._portfolioLocationBound = true;
-      adminGeoPermissionStatus.onchange = () => {
-        if (adminGeoPermissionStatus.state === "denied") {
-          setAdminLocationStatus(adminLocationPermissionHelp());
-        } else if (adminGeoPermissionStatus.state === "granted") {
-          setAdminLocationStatus("Location access is allowed. Use the button again to detect your position.");
-        }
-      };
-    }
-    return adminGeoPermissionStatus.state || "unknown";
-  } catch (error) {
-    return "unknown";
+function adminLocationPermissionHelp(error) {
+  if (error && error.code === 1) {
+    return "Location access is blocked. Allow location for this site in your browser settings, then try again.";
   }
-}
-function getAdminLocationErrorMessage(error) {
-  if (error && error.code === 1) return adminLocationPermissionHelp();
   if (error && error.code === 2) {
-    return "Your device could not determine a position. Turn on Location services, check your connection, and retry, or choose a point on the map.";
+    return "Device location is unavailable. Turn on Location services on your device, then try again.";
   }
   if (error && error.code === 3) {
-    return "The location request timed out. Move to an open area and retry, or choose a point on the map.";
+    return "The location request timed out. Check that device Location services are on, then try again.";
   }
-  return "Your position could not be detected. Check browser and device location settings, then retry or choose a point on the map.";
+  return "Location could not be accessed. Allow location for this site and make sure device Location services are on.";
 }
-async function requestAdminDeviceLocation(detectButton) {
+function readAdminLocationBlockedAttempts() {
+  try {
+    const value = Number.parseInt(localStorage.getItem(ADMIN_LOCATION_BLOCKED_ATTEMPTS_KEY) || "0", 10);
+    return Number.isFinite(value) && value > 0 ? value : 0;
+  } catch (error) {
+    return 0;
+  }
+}
+function recordAdminLocationBlock(error) {
+  const attempts = readAdminLocationBlockedAttempts() + 1;
+  try {
+    localStorage.setItem(ADMIN_LOCATION_BLOCKED_ATTEMPTS_KEY, String(attempts));
+  } catch (storageError) {}
+  setAdminLocationStatus(attempts >= 3 ? adminLocationPermissionHelp(error) : "");
+}
+function clearAdminLocationBlocks() {
+  try {
+    localStorage.removeItem(ADMIN_LOCATION_BLOCKED_ATTEMPTS_KEY);
+  } catch (error) {}
+}
+function requestAdminDeviceLocation(detectButton) {
   if (!navigator.geolocation) {
-    setAdminLocationStatus("This browser does not provide location access. You can still tap the map to choose a point.");
+    recordAdminLocationBlock({ code: 0 });
     return;
   }
-  const isSecure = window.isSecureContext || window.location.protocol === "https:" ||
-    window.location.hostname === "localhost" || window.location.hostname.endsWith(".localhost");
-  if (!isSecure) {
-    setAdminLocationStatus("Device location requires a secure HTTPS connection. Open this portfolio over HTTPS or choose a point on the map.");
+  const secureContext = window.isSecureContext ||
+    window.location.protocol === "https:" ||
+    window.location.hostname === "localhost" ||
+    window.location.hostname.endsWith(".localhost");
+  if (!secureContext) {
+    recordAdminLocationBlock({ code: 0 });
     return;
   }
 
   detectButton.disabled = true;
+  setAdminLocationStatus("");
+
+  // Called immediately from the button's click handler so the browser can show its native permission prompt.
   try {
-    const permission = await readAdminLocationPermission();
-    if (permission === "denied") {
-      setAdminLocationStatus(adminLocationPermissionHelp());
-      return;
-    }
-    setAdminLocationStatus(permission === "granted"
-      ? "Getting your device position…"
-      : "Your browser may ask for location access. Choose Allow when prompted…");
-
-    const locate = options => new Promise((resolve, reject) => {
-      navigator.geolocation.getCurrentPosition(resolve, reject, options);
+    navigator.geolocation.getCurrentPosition(position => {
+      const lat = Number(position.coords.latitude);
+      const lng = Number(position.coords.longitude);
+      if (!Number.isFinite(lat) || !Number.isFinite(lng)) {
+        recordAdminLocationBlock({ code: 0 });
+        detectButton.disabled = false;
+        return;
+      }
+      clearAdminLocationBlocks();
+      const accuracy = Number(position.coords.accuracy);
+      setAdminLocationPoint(lng, lat, {
+        zoom: Number.isFinite(accuracy) && accuracy > 700 ? 14 : 16
+      });
+      detectButton.disabled = false;
+    }, error => {
+      recordAdminLocationBlock(error);
+      detectButton.disabled = false;
+    }, {
+      enableHighAccuracy: true,
+      timeout: 20000,
+      maximumAge: 0
     });
-    let position;
-    try {
-      position = await locate({ enableHighAccuracy: false, timeout: 12000, maximumAge: 300000 });
-    } catch (firstError) {
-      if (firstError && firstError.code === 1) throw firstError;
-      setAdminLocationStatus("A quick location fix was unavailable. Trying a more accurate request…");
-      position = await locate({ enableHighAccuracy: true, timeout: 20000, maximumAge: 0 });
-    }
-
-    const lat = Number(position.coords.latitude);
-    const lng = Number(position.coords.longitude);
-    if (!Number.isFinite(lat) || !Number.isFinite(lng)) {
-      throw new Error("The device returned invalid coordinates. Choose a point on the map instead.");
-    }
-    const accuracy = Number(position.coords.accuracy);
-    setAdminLocationPoint(lng, lat, {
-      zoom: Number.isFinite(accuracy) && accuracy > 700 ? 14 : 16
-    });
-    setAdminLocationStatus(Number.isFinite(accuracy) && accuracy > 0
-      ? "Device location found (about " + Math.round(accuracy) + " m accuracy). Finding the place name…"
-      : "Device location found. Finding the place name…");
   } catch (error) {
-    setAdminLocationStatus(error && error.code ? getAdminLocationErrorMessage(error) :
-      (error.message || "Your position could not be detected. Choose a point on the map instead."));
-  } finally {
+    recordAdminLocationBlock(error);
     detectButton.disabled = false;
   }
 }
+
 function initAdminLocationControls() {
   const detectButton = $("#adminLocationDetect");
   const confirmButton = $("#adminLocationConfirm");
@@ -332,14 +327,7 @@ function initAdminLocationControls() {
     confirmButton.dataset.bound = "true";
     confirmButton.addEventListener("click", saveAdminProfileLocation);
   }
-  if (detectButton) {
-    readAdminLocationPermission().then(permission => {
-      if (permission === "denied") setAdminLocationStatus(adminLocationPermissionHelp());
-      else if (permission === "unsupported") {
-        setAdminLocationStatus("This browser does not provide device location. Tap the map to choose a point.");
-      }
-    });
-  }
+  setAdminLocationStatus("");
 }
 async function initAdminLocationMap() {
   const container = $("#adminLocationMap");
@@ -353,7 +341,7 @@ async function initAdminLocationMap() {
 
   const initial = getSavedProfileLocation();
   if (!selectedAdminLocation) showAdminLocationSelection(initial);
-  setAdminLocationStatus("Tap anywhere on the map to choose a location, or use your device position.");
+  setAdminLocationStatus("");
   adminMapInitialization = (async () => {
     const mapLibrary = await loadLocationMapLibrary();
     if (!container.isConnected) return;
@@ -381,7 +369,7 @@ async function initAdminLocationMap() {
     });
     adminLocationMap.on("load", () => {
       adminLocationMap.resize();
-      setAdminLocationStatus("Tap anywhere on the map to choose a location, or use your device position.");
+      setAdminLocationStatus("");
     });
     window.setTimeout(() => adminLocationMap && adminLocationMap.resize(), 250);
   })().catch(error => {
