@@ -1449,15 +1449,15 @@ function openPostDetail(post, trigger) {
     updatePostCard(null, latestPost, true);
   };
   const markFailed = () => {
-    if (settled) return;
+    if (settled || activePostDetailId !== currentPost.id || modal.hidden) return;
     settled = true;
     window.clearTimeout(postDetailImageTimer);
     media.classList.remove("is-loading", "is-loaded");
     media.classList.add("is-error");
     media.setAttribute("aria-busy", "false");
   };
-  image.addEventListener("load", markLoaded, { once: true });
-  image.addEventListener("error", markFailed, { once: true });
+  image.onload = markLoaded;
+  image.onerror = markFailed;
   postDetailImageTimer = window.setTimeout(markFailed, POST_IMAGE_TIMEOUT_MS);
   image.src = currentPost.image;
   updatePostCard(null, currentPost, false);
