@@ -35,6 +35,42 @@ const TARGETS = [
   }
 ];
 
+// Contact's screenshot chooser intentionally samples six real pages. Each selector
+// represents the point where that page's backend-driven data has finished loading.
+const DAILY_TARGETS = [
+  TARGETS[0],
+  {
+    key: "altuvera-about",
+    label: "About Altuvera",
+    url: "https://www.altuverasafaris.com/about",
+    readySelector: ".about-root[data-altuvera-capture-ready='true']"
+  },
+  {
+    key: "altuvera-explore",
+    label: "Explore",
+    url: "https://www.altuverasafaris.com/explore",
+    readySelector: ".ex-page[data-altuvera-capture-ready='true']:has(.ex-featured-destinations[data-altuvera-capture-ready='true']):has(.ex-testi[data-altuvera-capture-ready='true'])"
+  },
+  {
+    key: "altuvera-contact",
+    label: "Contact",
+    url: "https://www.altuverasafaris.com/contact",
+    readySelector: ".ct-page[data-altuvera-capture-ready='true']"
+  },
+  {
+    key: "altuvera-destinations",
+    label: "Destinations",
+    url: "https://www.altuverasafaris.com/destinations",
+    readySelector: "#countries[data-altuvera-capture-ready='true'] ~ #popular[data-altuvera-capture-ready='true']"
+  },
+  {
+    key: "altuvera-team",
+    label: "Team",
+    url: "https://www.altuverasafaris.com/team",
+    readySelector: ".tm-root[data-altuvera-capture-ready='true']"
+  }
+];
+
 function jsonResponse(payload, status = 200) {
   return new Response(JSON.stringify(payload), {
     status,
@@ -112,6 +148,14 @@ async function workshotManifest(env) {
     readJson(env.PORTFOLIO_SHOTS, CONTACT_DAILY_KEY, { contactDaily: null }),
     readJson(env.PORTFOLIO_SHOTS, CONTACT_DAILY_STATUS_KEY, { state: "idle" })
   ]);
+  if (contactDailyData.contactDaily && contactDailyData.contactDaily.objectKey &&
+      contactDailyStatus.state !== "capturing") {
+    try {
+      await cleanupDailyScreenshotVersions(env, contactDailyData.contactDaily.objectKey);
+    } catch (error) {
+      console.error("Previous daily Altuvera screenshot cleanup will retry:", error);
+    }
+  }
   return jsonResponse({
     screenshots: manifest.screenshots || {},
     updatedAt: manifest.updatedAt || null,
@@ -160,6 +204,14 @@ async function deleteObjectKeys(bucket, keys) {
     deleted += batch.length;
   }
   return deleted;
+}
+
+async function cleanupDailyScreenshotVersions(env, activeObjectKey) {
+  const keys = await listObjectKeys(env.PORTFOLIO_SHOTS, "portfolio/workshots/contact-daily/");
+  const previousImages = keys.filter((key) =>
+    key !== activeObjectKey && /\.(jpe?g|png|webp)$/i.test(key)
+  );
+  return deleteObjectKeys(env.PORTFOLIO_SHOTS, previousImages);
 }
 
 async function removeOlderWorkshotVersions(env, targetKey, activeObjectKeys) {
@@ -347,7 +399,8 @@ async function captureDailyContactScreenshot(env, scheduledTime = Date.now()) {
     readJson(env.PORTFOLIO_SHOTS, CONTACT_DAILY_STATUS_KEY, { state: "idle" })
   ]);
   if (saved.contactDaily && saved.contactDaily.day === day && saved.contactDaily.url) {
-    return { state: "ready", contactDaily: saved.contactDaily, reused: true };
+    const deletedPreviousScreenshots = await cleanupDailyScreenshotVersions(env, saved.contactDaily.objectKey);
+    return { state: "ready", contactDaily: saved.contactDaily, reused: true, deletedPreviousScreenshots };
   }
 
   const now = Date.now();
@@ -356,7 +409,7 @@ async function captureDailyContactScreenshot(env, scheduledTime = Date.now()) {
     return { state: "capturing", day, startedAt: savedStatus.startedAt };
   }
 
-  const target = TARGETS[Math.floor(Math.random() * TARGETS.length)];
+  const target = DAILY_TARGETS[Math.floor(Math.random() * DAILY_TARGETS.length)];
   const scrollRatio = Number((0.2 + Math.random() * 0.58).toFixed(3));
   const startedAt = new Date(now).toISOString();
   await writeJson(env.PORTFOLIO_SHOTS, CONTACT_DAILY_STATUS_KEY, {
@@ -367,18 +420,58 @@ async function captureDailyContactScreenshot(env, scheduledTime = Date.now()) {
     scrollRatio
   });
 
+  let objectKey = null;
+  let manifestSwitched = false;
   try {
     const scrollScript = `(() => {
-      const marker = document.querySelector(${JSON.stringify(target.readySelector)});
-      if (!marker || marker.getAttribute("data-altuvera-capture-ready") !== "true") {
-        document.documentElement.setAttribute("data-portfolio-daily-capture", "not-ready");
-        return;
-      }
-      const maximum = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
-      const scrollY = Math.round(maximum * ${scrollRatio});
-      window.scrollTo({ top: scrollY, left: 0, behavior: "instant" });
-      document.documentElement.setAttribute("data-portfolio-daily-capture", "ready");
-      document.documentElement.setAttribute("data-portfolio-daily-scroll", String(scrollY));
+      const run = async () => {
+        const marker = document.querySelector(${JSON.stringify(target.readySelector)});
+        if (!marker || marker.getAttribute("data-altuvera-capture-ready") !== "true") {
+          document.documentElement.setAttribute("data-portfolio-daily-capture", "not-ready");
+          return;
+        }
+        const maximum = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
+        const scrollY = Math.round(maximum * ${scrollRatio});
+        window.scrollTo({ top: scrollY, left: 0, behavior: "instant" });
+        await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+
+        const visibleImages = Array.from(document.images).filter((image) => {
+          const rect = image.getBoundingClientRect();
+          return rect.width > 0 && rect.height > 0 &&
+            rect.bottom > 0 && rect.right > 0 &&
+            rect.top < window.innerHeight && rect.left < window.innerWidth;
+        });
+        const settleImage = (image) => {
+          if (image.complete) {
+            return image.decode ? image.decode().catch(() => undefined) : Promise.resolve();
+          }
+          return new Promise((resolve) => {
+            let finished = false;
+            const finish = () => {
+              if (finished) return;
+              finished = true;
+              image.removeEventListener("load", finish);
+              image.removeEventListener("error", finish);
+              resolve();
+            };
+            image.addEventListener("load", finish, { once: true });
+            image.addEventListener("error", finish, { once: true });
+            setTimeout(finish, 4800);
+          }).then(() => image.decode ? image.decode().catch(() => undefined) : undefined);
+        };
+        await Promise.all([
+          document.fonts && document.fonts.ready ? document.fonts.ready.catch(() => undefined) : Promise.resolve(),
+          Promise.all(visibleImages.map(settleImage))
+        ]);
+        await new Promise((resolve) => setTimeout(resolve, 350));
+        document.documentElement.setAttribute("data-portfolio-daily-capture", "ready");
+        document.documentElement.setAttribute("data-portfolio-daily-scroll", String(scrollY));
+        document.documentElement.setAttribute("data-portfolio-daily-assets", "ready");
+      };
+      run().catch((error) => {
+        document.documentElement.setAttribute("data-portfolio-daily-capture", "asset-wait-error");
+        console.error("Daily screenshot asset readiness check failed:", error);
+      });
     })();`;
     const options = {
       url: target.url,
@@ -390,7 +483,7 @@ async function captureDailyContactScreenshot(env, scheduledTime = Date.now()) {
         visible: true
       },
       addScriptTag: [{ content: scrollScript }],
-      waitForTimeout: 2600,
+      waitForTimeout: 8500,
       actionTimeout: 120000,
       screenshotOptions: {
         type: "jpeg",
@@ -418,13 +511,17 @@ async function captureDailyContactScreenshot(env, scheduledTime = Date.now()) {
 
     const timestamp = Date.now();
     const updatedAt = new Date(timestamp).toISOString();
-    const objectKey = "portfolio/workshots/contact-daily/" + day + "-" + target.key + "-" + timestamp + ".jpg";
+    objectKey = "portfolio/workshots/contact-daily/" + day + "-" + target.key + "-" + timestamp + ".jpg";
     await env.PORTFOLIO_SHOTS.put(objectKey, bytes, {
       httpMetadata: {
         contentType: "image/jpeg",
         cacheControl: "public, max-age=31536000, immutable"
       }
     });
+    const verifiedImage = await env.PORTFOLIO_SHOTS.head(objectKey);
+    if (!verifiedImage || verifiedImage.size < 5000) {
+      throw new Error("The replacement daily screenshot could not be verified in R2.");
+    }
 
     const entry = {
       day,
@@ -438,18 +535,41 @@ async function captureDailyContactScreenshot(env, scheduledTime = Date.now()) {
       source: "daily-random-page-capture",
       updatedAt
     };
-    const previousKey = saved.contactDaily && saved.contactDaily.objectKey;
     await writeJson(env.PORTFOLIO_SHOTS, CONTACT_DAILY_KEY, {
       contactDaily: entry,
       updatedAt
     });
-    if (previousKey && previousKey !== objectKey && String(previousKey).startsWith("portfolio/workshots/contact-daily/")) {
-      await env.PORTFOLIO_SHOTS.delete(previousKey);
+    manifestSwitched = true;
+
+    // Only after the new object is verified in R2 and the manifest points to it,
+    // purge every previous image in the daily folder (including unreferenced orphans).
+    let deletedPreviousScreenshots = 0;
+    let cleanupPending = false;
+    try {
+      deletedPreviousScreenshots = await cleanupDailyScreenshotVersions(env, objectKey);
+    } catch (cleanupError) {
+      cleanupPending = true;
+      console.error("Previous daily screenshot cleanup will retry:", cleanupError);
     }
-    const completed = { state: "ready", day, pageKey: target.key, updatedAt, scrollPercent: entry.scrollPercent };
+    const completed = {
+      state: "ready",
+      day,
+      pageKey: target.key,
+      updatedAt,
+      scrollPercent: entry.scrollPercent,
+      deletedPreviousScreenshots,
+      cleanupPending
+    };
     await writeJson(env.PORTFOLIO_SHOTS, CONTACT_DAILY_STATUS_KEY, completed);
-    return { state: "ready", contactDaily: entry };
+    return { state: "ready", contactDaily: entry, deletedPreviousScreenshots, cleanupPending };
   } catch (error) {
+    if (objectKey && !manifestSwitched) {
+      try {
+        await env.PORTFOLIO_SHOTS.delete(objectKey);
+      } catch (cleanupError) {
+        console.error("Could not remove an unpublished failed daily screenshot:", cleanupError);
+      }
+    }
     await writeJson(env.PORTFOLIO_SHOTS, CONTACT_DAILY_STATUS_KEY, {
       state: "failed",
       day,
