@@ -1194,7 +1194,9 @@ body.has-fish-cursor,body.has-fish-cursor a,body.has-fish-cursor button{cursor:a
 }
 
 /* More considered, consistent text-field styling across the editor and forms. */
-:where(.admin-field-input,.ap-inp,.admin-post-field input:not([type="file"]):not([type="hidden"]),.admin-post-field textarea,.post-detail-comment-form input){
+.admin-field-input,.ap-inp,
+.admin-post-field input:not([type="file"]):not([type="hidden"]),
+.admin-post-field textarea,.post-detail-comment-form input{
   min-height:50px;
   padding:13px 15px;
   border:1px solid rgba(255,255,255,.14);
@@ -1206,8 +1208,12 @@ body.has-fish-cursor,body.has-fish-cursor a,body.has-fish-cursor button{cursor:a
   box-shadow:inset 0 1px 0 rgba(255,255,255,.035);
   transition:border-color .22s ease,background .22s ease,box-shadow .22s ease,transform .22s ease;
 }
-:where(.admin-field-input,.ap-inp,.admin-post-field input:not([type="file"]):not([type="hidden"]),.admin-post-field textarea):focus,
-:where(.admin-field-input,.ap-inp,.admin-post-field input:not([type="file"]):not([type="hidden"]),.admin-post-field textarea):focus-visible{
+.admin-field-input:focus,.admin-field-input:focus-visible,
+.ap-inp:focus,.ap-inp:focus-visible,
+.admin-post-field input:not([type="file"]):not([type="hidden"]):focus,
+.admin-post-field input:not([type="file"]):not([type="hidden"]):focus-visible,
+.admin-post-field textarea:focus,.admin-post-field textarea:focus-visible,
+.post-detail-comment-form input:focus,.post-detail-comment-form input:focus-visible{
   border-color:rgba(226,203,172,.68);
   background:rgba(255,255,255,.075);
   box-shadow:0 0 0 3px rgba(226,203,172,.1),inset 0 1px 0 rgba(255,255,255,.05);
@@ -1216,7 +1222,9 @@ body.has-fish-cursor,body.has-fish-cursor a,body.has-fish-cursor button{cursor:a
   min-height:104px;
   resize:vertical;
 }
-:where(.admin-field-input,.ap-inp,.admin-post-field input,.admin-post-field textarea)::placeholder{
+.admin-field-input::placeholder,.ap-inp::placeholder,
+.admin-post-field input::placeholder,.admin-post-field textarea::placeholder,
+.post-detail-comment-form input::placeholder{
   color:rgba(255,255,255,.38);
   opacity:1;
 }
