@@ -11,6 +11,7 @@ let pendingAdminPostImage = null;
 let pendingAdminPostPreviewUrl = "";
 let adminPostPreviewToken = 0;
 let adminPostPreviewTimer = 0;
+let adminPostImageTimeoutTimer = 0;
 let adminPostPublishInFlight = false;
 const $ = (selector, root = document) => root.querySelector(selector);
 const selectorAll = (selector, root = document) => Array.from(root.querySelectorAll(selector));
@@ -845,6 +846,7 @@ function uploadWithProgress(url, body, onProgress, contentType) {
       });
     }
     xhr.addEventListener("load", () => {
+      if (typeof onProgress === "function" && xhr.status >= 200 && xhr.status < 300) onProgress(100);
       try { resolve(parseUploadJson(xhr, "Image upload failed.")); }
       catch (error) { reject(error); }
     });
@@ -1432,12 +1434,12 @@ function openPostDetail(post, trigger) {
   let settled = false;
   const markLoaded = () => {
     if (settled) return;
-    settled = true;
-    window.clearTimeout(postDetailImageTimer);
     if (!image.naturalWidth || !image.naturalHeight) {
       markFailed();
       return;
     }
+    settled = true;
+    window.clearTimeout(postDetailImageTimer);
     if (activePostDetailId !== currentPost.id || modal.hidden) return;
     media.classList.remove("is-loading", "is-error");
     media.classList.add("is-loaded");
@@ -1938,6 +1940,7 @@ function setAdminPostPreview(source, isObjectUrl = false) {
   }
   pendingAdminPostPreviewUrl = isObjectUrl ? source : "";
   const token = ++adminPostPreviewToken;
+  window.clearTimeout(adminPostImageTimeoutTimer);
   if (!wrapper || !image) return;
 
   wrapper.classList.remove("is-loading", "is-ready", "is-invalid");
@@ -1954,17 +1957,16 @@ function setAdminPostPreview(source, isObjectUrl = false) {
 
   wrapper.hidden = false;
   wrapper.classList.add("is-loading");
-  image.onload = async () => {
+  image.onload = () => {
     if (token !== adminPostPreviewToken) return;
-    try {
-      if (typeof image.decode === "function") await image.decode();
-    } catch (error) {}
-    if (token !== adminPostPreviewToken) return;
+    window.clearTimeout(adminPostImageTimeoutTimer);
     wrapper.classList.remove("is-loading", "is-invalid");
     wrapper.classList.add("is-ready");
+    if (typeof image.decode === "function") image.decode().catch(() => {});
   };
   image.onerror = () => {
     if (token !== adminPostPreviewToken) return;
+    window.clearTimeout(adminPostImageTimeoutTimer);
     wrapper.classList.remove("is-loading", "is-ready");
     wrapper.classList.add("is-invalid");
     const message = $("#adminPostFormMessage");
@@ -1974,9 +1976,23 @@ function setAdminPostPreview(source, isObjectUrl = false) {
       message.classList.add("is-error");
     }
   };
+  adminPostImageTimeoutTimer = window.setTimeout(() => {
+    if (token !== adminPostPreviewToken || image.complete) return;
+    wrapper.classList.remove("is-loading", "is-ready");
+    wrapper.classList.add("is-invalid");
+    const message = $("#adminPostFormMessage");
+    if (message && !$("#adminPostPublish")?.disabled) {
+      message.textContent = "Image preview timed out. Check the URL or choose another photo.";
+      message.classList.remove("is-success");
+      message.classList.add("is-error");
+    }
+  }, POST_IMAGE_TIMEOUT_MS);
   image.src = source;
+  if (image.complete) {
+    if (image.naturalWidth > 0) image.onload();
+    else image.onerror();
+  }
 }
-
 async function confirmAdminPostPreview(source) {
   const wrapper = $("#adminPostPreview");
   const image = $("#adminPostPreviewImage");
@@ -2010,8 +2026,6 @@ async function confirmAdminPostPreview(source) {
           else reject(new Error("The image URL did not return a displayable photo. Use a direct HTTPS image link or upload a file."));
         }
       });
-    } else if (typeof image.decode === "function") {
-      await image.decode();
     }
   } catch (error) {
     throw new Error(error && error.message && error.message.includes("timed out")
