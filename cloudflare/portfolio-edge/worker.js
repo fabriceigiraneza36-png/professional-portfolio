@@ -971,7 +971,10 @@ function cleanPostText(value, maxLength) {
   return String(value || "").replace(/[\u0000-\u001f\u007f]/g, " ").replace(/\s+/g, " ").trim().slice(0, maxLength);
 }
 function normalizePostsStore(value) {
-  const store = value && typeof value === "object" && Array.isArray(value.posts) ? value : { version: 1, posts: [] };
+  if (!value || typeof value !== "object" || Array.isArray(value) || !Array.isArray(value.posts)) {
+    throw new Error("Saved posts data has an invalid format. Existing post records were left untouched.");
+  }
+  const store = value;
   store.posts = store.posts.filter(post => post && typeof post.id === "string").map(post => {
     post.likedBy = Array.isArray(post.likedBy) ? post.likedBy.slice(-POST_VISITOR_LIMIT) : [];
     post.viewedBy = Array.isArray(post.viewedBy) ? post.viewedBy.slice(-POST_VISITOR_LIMIT) : [];
@@ -987,15 +990,36 @@ function normalizePostsStore(value) {
   return store;
 }
 async function readPostsStore(env) {
+  if (!env || !env.PORTFOLIO_SHOTS) {
+    throw new Error("Portfolio post storage is not configured. The PORTFOLIO_SHOTS binding is missing.");
+  }
   const object = await env.PORTFOLIO_SHOTS.get(PORTFOLIO_POSTS_KEY);
   if (!object) return { object: null, store: { version: 1, posts: [] } };
+
+  const raw = await object.text();
+  let parsed;
   try {
-    const store = normalizePostsStore(JSON.parse(await object.text()));
-    return { object, store };
+    parsed = JSON.parse(raw);
   } catch (error) {
     console.error("Portfolio posts data could not be parsed:", error);
-    return { object, store: { version: 1, posts: [] } };
+    throw new Error("Saved posts data is unreadable. Existing post records were left untouched.");
   }
+  return { object, store: normalizePostsStore(parsed) };
+}
+function postsStorageError(error) {
+  const message = error && typeof error.message === "string" ? error.message : "";
+  if (/^Saved posts data /i.test(message) ||
+      /^Portfolio post storage is not configured/i.test(message) ||
+      /^The post feed changed while saving/i.test(message) ||
+      /^The saved post could not be verified/i.test(message)) {
+    return message;
+  }
+  console.error("Portfolio posts storage request failed:", error);
+  return "The posts storage service could not complete the request. Please retry; existing posts were not intentionally cleared.";
+}
+function postsStorageStatus(error) {
+  const message = error && typeof error.message === "string" ? error.message : "";
+  return /Saved posts data|PORTFOLIO_SHOTS binding/i.test(message) ? 503 : 500;
 }
 async function mutatePostsStore(env, mutation) {
   for (let attempt = 0; attempt < 5; attempt += 1) {
@@ -1043,11 +1067,18 @@ async function portfolioPostsRoute(request, env, incoming) {
   const action = match[2] || "";
   const baseRoute = !postId;
   if (request.method === "GET" && baseRoute) {
-    const url = new URL(request.url);
-    const identity = url.searchParams.get("viewerId") || "";
-    const viewerHash = validPostVisitor(identity) ? await hashPostVisitor(identity) : "";
-    const current = await readPostsStore(env);
-    return adminJson({ posts: sortedPublicPosts(current.store, viewerHash), updatedAt: new Date().toISOString() });
+    try {
+      const url = new URL(request.url);
+      const identity = url.searchParams.get("viewerId") || "";
+      const viewerHash = validPostVisitor(identity) ? await hashPostVisitor(identity) : "";
+      const current = await readPostsStore(env);
+      return adminJson({ posts: sortedPublicPosts(current.store, viewerHash), updatedAt: new Date().toISOString() });
+    } catch (error) {
+      return adminJson({
+        error: postsStorageError(error),
+        code: "POSTS_READ_FAILED"
+      }, 503);
+    }
   }
   if (!isSamePortfolioOrigin(request, incoming)) return adminJson({ error: "Origin not allowed." }, 403);
   if ((request.method === "POST" && baseRoute) || (request.method === "DELETE" && postId && !action)) {
@@ -1061,7 +1092,7 @@ async function portfolioPostsRoute(request, env, incoming) {
         const latest = await readPostsStore(env);
         return adminJson({ deleted: true, posts: sortedPublicPosts(latest.store, "") });
       } catch (error) {
-        return adminJson({ error: "Post deletion failed. Please try again." }, 500);
+        return adminJson({ error: postsStorageError(error), code: "POST_DELETE_FAILED" }, postsStorageStatus(error));
       }
     }
     let body;
@@ -1099,9 +1130,23 @@ async function portfolioPostsRoute(request, env, incoming) {
         return true;
       });
       const latest = await readPostsStore(env);
-      return adminJson({ saved: true, post: toPublicPost(savedPost, ""), posts: sortedPublicPosts(latest.store, "") });
+      const persistedPost = latest.store.posts.find(post => post.id === savedPost.id);
+      if (!persistedPost || persistedPost.image !== image) {
+        throw new Error("The saved post could not be verified in storage. Please retry.");
+      }
+      return adminJson({
+        saved: true,
+        post: toPublicPost(persistedPost, ""),
+        posts: sortedPublicPosts(latest.store, ""),
+        verifiedAt: new Date().toISOString()
+      });
     } catch (error) {
-      return adminJson({ error: error.message === "Post not found." ? error.message : "Post could not be saved. Please try again." }, 500);
+      const notFound = error && error.message === "Post not found.";
+      const status = notFound ? 404 : postsStorageStatus(error);
+      return adminJson({
+        error: notFound ? error.message : postsStorageError(error),
+        code: notFound ? "POST_NOT_FOUND" : "POST_SAVE_FAILED"
+      }, status);
     }
   }
   if (request.method !== "POST" || !postId || !action) return adminJson({ error: "Method not allowed." }, 405);
@@ -1139,9 +1184,16 @@ async function portfolioPostsRoute(request, env, incoming) {
     });
     const latest = await readPostsStore(env);
     const finalPost = latest.store.posts.find(post => post.id === postId);
-    return adminJson({ post: toPublicPost(finalPost || updatedPost, visitorHash) });
+    if (!finalPost) throw new Error("The saved post could not be verified in storage. Please retry.");
+    return adminJson({ post: toPublicPost(finalPost, visitorHash), verifiedAt: new Date().toISOString() });
   } catch (error) {
-    return adminJson({ error: error.message === "Post not found." ? error.message : "This post action could not be saved. Please try again." }, error.message === "Post not found." ? 404 : 400);
+    const notFound = error && error.message === "Post not found.";
+    const validationError = error && error.message === "Write a comment before posting.";
+    const status = notFound ? 404 : validationError ? 400 : postsStorageStatus(error);
+    return adminJson({
+      error: notFound || validationError ? error.message : postsStorageError(error),
+      code: notFound ? "POST_NOT_FOUND" : validationError ? "COMMENT_REQUIRED" : "POST_ACTION_FAILED"
+    }, status);
   }
 }
 

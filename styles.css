@@ -1293,3 +1293,37 @@ body.has-fish-cursor,body.has-fish-cursor a,body.has-fish-cursor button{cursor:a
 @media(prefers-reduced-motion:reduce){
   .post-detail-panel,.post-media img,.post-detail-close{animation:none!important;transition:none!important}
 }
+
+
+/* Publish feedback, verified image previews and refined home typewriter states. */
+.admin-post-preview{
+  position:relative;
+  width:min(100%,420px);
+  aspect-ratio:4/3;
+  background:linear-gradient(145deg,rgba(255,255,255,.055),rgba(255,255,255,.018));
+  transition:border-color .2s ease,opacity .2s ease;
+}
+.admin-post-preview img{object-fit:contain;background:#050706}
+.admin-post-preview.is-loading::after{
+  content:"Loading preview";
+  position:absolute;
+  inset:auto 10px 10px auto;
+  padding:6px 9px;
+  border:1px solid rgba(255,255,255,.14);
+  border-radius:30px;
+  background:rgba(0,0,0,.78);
+  color:rgba(255,255,255,.78);
+  font:9px/1.2 ui-sans-serif,system-ui,sans-serif;
+  letter-spacing:.06em;
+}
+.admin-post-preview.is-invalid{border-color:rgba(255,155,128,.7)}
+.admin-post-preview.is-ready{border-color:rgba(159,210,165,.44)}
+.admin-post-form .ap-sv.is-loading{opacity:.78;cursor:progress;pointer-events:none}
+.admin-post-form .ap-sv:disabled{opacity:.72}
+.admin-post-form-message.is-error{color:#ff9b80}
+.admin-post-form-message.is-success{color:#b6e7bd}
+.typewriter-block p.is-complete{color:rgba(255,255,255,.7)}
+.typewriter-block p.is-changing{opacity:0;transform:translateY(5px);transition:opacity .26s ease,transform .26s ease}
+@media(prefers-reduced-motion:reduce){
+  .typewriter-block p,.typewriter-block p.is-changing{opacity:1!important;transform:none!important;transition:none!important}
+}

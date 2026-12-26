@@ -493,7 +493,7 @@ function updateClock() {
 updateClock();
 window.setInterval(updateClock, 1000);
 
-// A slower, character-by-character typewriter keeps each line legible on narrow screens.
+// Refined home typewriter: staggered character entry, readable pauses and a soft phrase transition.
 const taglineSets = [
   ["Dreaming big. Building bigger.", "Turning visions into reality.", "Innovation is my language."],
   ["Where passion meets purpose.", "Crafting experiences that inspire.", "Let's create something extraordinary."],
@@ -502,50 +502,86 @@ const taglineSets = [
 let taglineIndex = 0;
 let typewriterTimer = 0;
 let typewriterGeneration = 0;
+const typewriterReducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 function typewriterSequence() {
   const nodes = [$("#twA"), $("#twB"), $("#twC")];
   if (!nodes.every(Boolean)) return;
-  const generation = ++typewriterGeneration;
   window.clearTimeout(typewriterTimer);
-  nodes.forEach((node, index) => {
-    node.classList.remove("is-typing", "is-changing");
-    node.textContent = "";
-  });
-  let line = 0;
-  let char = 0;
-  const words = taglineSets[taglineIndex];
-  const typeNext = () => {
-    if (generation !== typewriterGeneration) return;
-    if (line >= nodes.length) {
-      typewriterTimer = window.setTimeout(() => {
-        taglineIndex = (taglineIndex + 1) % taglineSets.length;
-        typewriterSequence();
-      }, 4100);
-      return;
-    }
-    const node = nodes[line];
-    const value = words[line];
-    node.classList.add("is-typing");
-    node.textContent = value.slice(0, char + 1);
-    char += 1;
-    if (char >= value.length) {
-      node.classList.remove("is-typing");
-      line += 1;
-      char = 0;
-      typewriterTimer = window.setTimeout(typeNext, 240);
-    } else {
-      typewriterTimer = window.setTimeout(typeNext, 24 + (value[char] === " " ? 12 : 0));
-    }
-  };
-  typeNext();
-}
-if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-  // Keep the complete copy visible when motion is reduced.
-} else {
-  typewriterSequence();
-}
+  const generation = ++typewriterGeneration;
 
-// Same-origin content store. Text and image URLs are loaded from R2 via the portfolio Worker.
+  if (typewriterReducedMotion) {
+    nodes.forEach((node, index) => {
+      node.classList.remove("is-typing", "is-changing", "is-complete");
+      node.textContent = taglineSets[0][index];
+    });
+    return;
+  }
+
+  const typeCurrentSet = () => {
+    if (generation !== typewriterGeneration) return;
+    const phrases = taglineSets[taglineIndex];
+    nodes.forEach(node => {
+      node.classList.remove("is-typing", "is-complete");
+      node.classList.add("is-changing");
+      node.textContent = "";
+    });
+    typewriterTimer = window.setTimeout(() => {
+      if (generation !== typewriterGeneration) return;
+      nodes.forEach(node => node.classList.remove("is-changing"));
+      let line = 0;
+      let char = 0;
+
+      const typeNext = () => {
+        if (generation !== typewriterGeneration) return;
+        if (document.hidden) {
+          typewriterTimer = window.setTimeout(typeNext, 500);
+          return;
+        }
+        if (line >= nodes.length) {
+          typewriterTimer = window.setTimeout(() => {
+            if (generation !== typewriterGeneration) return;
+            nodes.forEach(node => node.classList.add("is-changing"));
+            typewriterTimer = window.setTimeout(() => {
+              if (generation !== typewriterGeneration) return;
+              taglineIndex = (taglineIndex + 1) % taglineSets.length;
+              typeCurrentSet();
+            }, 320);
+          }, 2800);
+          return;
+        }
+
+        const node = nodes[line];
+        const phrase = phrases[line];
+        node.classList.add("is-typing");
+        node.textContent = phrase.slice(0, char + 1);
+        char += 1;
+
+        if (char >= phrase.length) {
+          node.classList.remove("is-typing");
+          node.classList.add("is-complete");
+          line += 1;
+          char = 0;
+          typewriterTimer = window.setTimeout(typeNext, 340);
+          return;
+        }
+
+        const nextCharacter = phrase[char] || "";
+        const punctuationPause = /[.,!?;:]/.test(phrase[char - 1] || "") ? 115 : 0;
+        const spacePause = nextCharacter === " " ? 17 : 0;
+        typewriterTimer = window.setTimeout(typeNext, 35 + spacePause + punctuationPause);
+      };
+      typeNext();
+    }, 260);
+  };
+
+  typeCurrentSet();
+}
+typewriterSequence();
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden && !typewriterReducedMotion) typewriterSequence();
+});
+
+// Same-origin content store. Text and image URLs are loaded from R2 via the portfolio Worker.// Same-origin content store. Text and image URLs are loaded from R2 via the portfolio Worker.
 let cmsFields = {};
 function textKey(element) { return "text." + element.dataset.cmsText; }
 function imageKey(element) { return "image." + element.dataset.cmsImage; }
@@ -1171,30 +1207,70 @@ function renderPosts() {
   setPostsMode(postsMode);
   updatePostsCarouselPosition();
 }
+async function readPostApiResponse(response, fallback) {
+  let raw = "";
+  try {
+    raw = await response.text();
+  } catch (error) {
+    throw new Error(fallback + " The server response could not be read.");
+  }
+
+  let data = null;
+  if (raw.trim()) {
+    try {
+      data = JSON.parse(raw);
+    } catch (error) {
+      const plain = raw.replace(/<script[\s\S]*?<\/script>/gi, " ")
+        .replace(/<style[\s\S]*?<\/style>/gi, " ")
+        .replace(/<[^>]*>/g, " ")
+        .replace(/\s+/g, " ").trim();
+      if (!response.ok && plain) data = { error: plain.slice(0, 220) };
+    }
+  }
+
+  if (!response.ok) {
+    const detail = data && typeof data.error === "string" && data.error.trim()
+      ? data.error.trim()
+      : fallback + " (HTTP " + response.status + (response.statusText ? " " + response.statusText : "") + ").";
+    throw new Error(detail);
+  }
+  if (!data || typeof data !== "object" || Array.isArray(data)) {
+    throw new Error(fallback + " The posts service returned an unreadable response (HTTP " + response.status + ").");
+  }
+  if (typeof data.error === "string" && data.error.trim()) {
+    throw new Error(data.error.trim());
+  }
+  return data;
+}
+
 async function loadPosts(silent) {
   try {
     const response = await fetch("/api/portfolio/posts?viewerId=" + encodeURIComponent(getVisitorIdentity()), {
       credentials: "same-origin", cache: "no-store", headers: { Accept: "application/json" }
     });
-    if (!response.ok) throw new Error("Posts could not be loaded.");
-    const data = await response.json();
-    portfolioPosts = Array.isArray(data.posts) ? data.posts : [];
+    const data = await readPostApiResponse(response, "Posts could not be loaded.");
+    if (!Array.isArray(data.posts)) {
+      throw new Error("The posts service returned an invalid feed response. No saved posts were changed.");
+    }
+    portfolioPosts = data.posts;
     renderPosts();
   } catch (error) {
-    if (postsStatus && !silent) postsStatus.textContent = "Posts are temporarily unavailable.";
+    const detail = error && error.message ? error.message : "Unknown posts error.";
+    if (postsStatus && !silent) postsStatus.textContent = "Unable to load posts: " + detail;
     if (!silent && postsFeed && !postsFeed.querySelector(".post-card")) {
-      postsFeed.replaceChildren(makePostNode("p", "posts-loading-error", "The posts feed could not be reached. Please try again."));
+      postsFeed.replaceChildren(makePostNode("p", "posts-loading-error", "Unable to load posts. " + detail));
     }
   }
 }
+
 async function postAction(postId, action, payload) {
   const response = await fetch("/api/portfolio/posts/" + encodeURIComponent(postId) + "/" + action, {
     method: "POST", credentials: "same-origin", cache: "no-store",
     headers: { "Content-Type": "application/json", Accept: "application/json" },
     body: JSON.stringify(Object.assign({ visitorId: getVisitorIdentity() }, payload || {}))
   });
-  const data = await response.json().catch(() => ({}));
-  if (!response.ok || !data.post) throw new Error(data.error || "This action could not be completed.");
+  const data = await readPostApiResponse(response, "This post action could not be completed.");
+  if (!data.post) throw new Error("The posts service did not return the updated post.");
   const index = portfolioPosts.findIndex(post => post.id === postId);
   if (index >= 0) portfolioPosts[index] = data.post;
   updatePostCard(null, data.post, true);
@@ -1329,9 +1405,26 @@ document.addEventListener("visibilitychange", () => {
   }
 });
 
-// Admin post publisher. Uploaded media is saved to the same R2-backed media route as CMS images.
+// Admin post publisher. Uploaded images are stored in the portfolio's R2 media store.
 let adminPosts = [];
 let pendingAdminPostImage = null;
+let pendingAdminPostPreviewUrl = "";
+let adminPostPreviewToken = 0;
+let adminPostPreviewTimer = 0;
+
+function setAdminPostPublishButton(loading, label) {
+  const button = $("#adminPostPublish");
+  if (!button) return;
+  const busy = Boolean(loading);
+  button.disabled = busy;
+  button.classList.toggle("is-loading", busy);
+  button.setAttribute("aria-busy", busy ? "true" : "false");
+  const icon = button.querySelector("i");
+  const caption = button.querySelector("span");
+  if (icon) icon.className = busy ? "fa-solid fa-spinner fa-spin" : "fa-solid fa-cloud-arrow-up";
+  if (caption) caption.textContent = label || "PUBLISH PHOTO";
+}
+
 async function loadAdminPosts() {
   const list = $("#adminPostList");
   if (!list) return;
@@ -1339,9 +1432,9 @@ async function loadAdminPosts() {
     const response = await fetch("/api/portfolio/posts", {
       credentials: "same-origin", cache: "no-store", headers: { Accept: "application/json" }
     });
-    if (!response.ok) throw new Error("Published posts could not be loaded.");
-    const data = await response.json();
-    adminPosts = Array.isArray(data.posts) ? data.posts : [];
+    const data = await readPostApiResponse(response, "Published posts could not be loaded.");
+    if (!Array.isArray(data.posts)) throw new Error("The posts service returned an invalid feed response.");
+    adminPosts = data.posts;
     renderAdminPosts();
   } catch (error) {
     list.replaceChildren(makePostNode("p", "admin-post-list-empty", error.message || "Posts could not be loaded."));
@@ -1382,7 +1475,7 @@ function renderAdminPosts() {
     list.appendChild(row);
   });
 }
-let pendingAdminPostPreviewUrl = "";
+
 function setAdminPostPreview(source, isObjectUrl = false) {
   const wrapper = $("#adminPostPreview");
   const image = $("#adminPostPreviewImage");
@@ -1390,23 +1483,104 @@ function setAdminPostPreview(source, isObjectUrl = false) {
     URL.revokeObjectURL(pendingAdminPostPreviewUrl);
   }
   pendingAdminPostPreviewUrl = isObjectUrl ? source : "";
+  const token = ++adminPostPreviewToken;
   if (!wrapper || !image) return;
+
+  wrapper.classList.remove("is-loading", "is-ready", "is-invalid");
   if (!source) {
+    image.onload = null;
+    image.onerror = null;
     image.removeAttribute("src");
     wrapper.hidden = true;
     return;
   }
-  image.src = source;
+
   wrapper.hidden = false;
+  wrapper.classList.add("is-loading");
+  image.onload = () => {
+    if (token !== adminPostPreviewToken) return;
+    wrapper.classList.remove("is-loading", "is-invalid");
+    wrapper.classList.add("is-ready");
+  };
+  image.onerror = () => {
+    if (token !== adminPostPreviewToken) return;
+    wrapper.classList.remove("is-loading", "is-ready");
+    wrapper.classList.add("is-invalid");
+    const message = $("#adminPostFormMessage");
+    if (message && !$("#adminPostPublish")?.disabled) {
+      message.textContent = "The preview could not load. Check the image URL or choose another photo.";
+      message.classList.remove("is-success");
+      message.classList.add("is-error");
+    }
+  };
+  image.src = source;
 }
-function resetAdminPostForm() {
+
+async function confirmAdminPostPreview(source) {
+  const wrapper = $("#adminPostPreview");
+  const image = $("#adminPostPreviewImage");
+  if (!source || !wrapper || !image) {
+    throw new Error("Choose an image and wait for its preview before publishing.");
+  }
+
+  if (image.getAttribute("src") !== source || wrapper.hidden) {
+    setAdminPostPreview(source);
+  }
+
+  try {
+    if (!image.complete) {
+      await new Promise((resolve, reject) => {
+        const timer = window.setTimeout(() => {
+          cleanup();
+          reject(new Error("The image preview timed out. Check the URL or choose another photo."));
+        }, 15000);
+        const cleanup = () => {
+          window.clearTimeout(timer);
+          image.removeEventListener("load", onLoad);
+          image.removeEventListener("error", onError);
+        };
+        const onLoad = () => { cleanup(); resolve(); };
+        const onError = () => { cleanup(); reject(new Error("The image URL did not return a displayable photo. Use a direct HTTPS image link or upload a file.")); };
+        image.addEventListener("load", onLoad, { once: true });
+        image.addEventListener("error", onError, { once: true });
+        if (image.complete) {
+          cleanup();
+          if (image.naturalWidth > 0) resolve();
+          else reject(new Error("The image URL did not return a displayable photo. Use a direct HTTPS image link or upload a file."));
+        }
+      });
+    } else if (typeof image.decode === "function") {
+      await image.decode();
+    }
+  } catch (error) {
+    throw new Error(error && error.message && error.message.includes("timed out")
+      ? error.message
+      : "The image preview could not be loaded. Check the URL or choose another photo.");
+  }
+
+  if (!image.naturalWidth || !image.naturalHeight) {
+    wrapper.classList.remove("is-loading", "is-ready");
+    wrapper.classList.add("is-invalid");
+    throw new Error("The selected URL is not a displayable image. Use a direct HTTPS image link or upload a photo.");
+  }
+  wrapper.classList.remove("is-loading", "is-invalid");
+  wrapper.classList.add("is-ready");
+}
+
+function resetAdminPostForm(messageText = "") {
   const form = $("#adminPostForm");
   if (form) form.reset();
   if ($("#adminPostId")) $("#adminPostId").value = "";
   pendingAdminPostImage = null;
+  window.clearTimeout(adminPostPreviewTimer);
   setAdminPostPreview("");
-  if ($("#adminPostFormMessage")) $("#adminPostFormMessage").textContent = "";
-  if ($("#adminPostPublish")) $("#adminPostPublish").querySelector("span").textContent = "PUBLISH PHOTO";
+  if ($("#adminPostFormMessage")) {
+    const message = $("#adminPostFormMessage");
+    message.textContent = messageText;
+    message.classList.remove("is-error", "is-success");
+    if (messageText) message.classList.add("is-success");
+  }
+  setAdminPostPublishButton(false, "PUBLISH PHOTO");
 }
 function editAdminPost(postId) {
   const post = adminPosts.find(item => item.id === postId);
@@ -1415,8 +1589,9 @@ function editAdminPost(postId) {
   $("#adminPostImage").value = post.image || "";
   pendingAdminPostImage = null;
   setAdminPostPreview(post.image || "");
-  $("#adminPostPublish").querySelector("span").textContent = "SAVE PHOTO";
-  $("#adminPostFormMessage").textContent = "Choose a replacement image, then save.";
+  setAdminPostPublishButton(false, "SAVE PHOTO");
+  $("#adminPostFormMessage").textContent = "Preview the replacement image, then save.";
+  $("#adminPostFormMessage").classList.remove("is-error", "is-success");
   $("#adminPostForm").scrollIntoView({ behavior: "smooth", block: "nearest" });
 }
 async function uploadPostPhoto(file) {
@@ -1431,81 +1606,136 @@ async function uploadPostPhoto(file) {
     headers: { "Content-Type": "application/json", Accept: "application/json" },
     body: JSON.stringify({ name: file.name, contentType: file.type, data: dataUrl.split(",")[1] })
   });
-  const data = await response.json().catch(() => ({}));
-  if (!response.ok || !data.url) throw new Error(data.error || "Photo upload failed.");
+  const data = await readPostApiResponse(response, "Photo upload failed.");
+  if (!data.url) throw new Error("The upload service did not return a saved image URL.");
   return data.url;
 }
+
 $("#adminPostImage")?.addEventListener("input", event => {
   const value = event.target.value.trim();
+  const message = $("#adminPostFormMessage");
+  if (message) {
+    message.textContent = "";
+    message.classList.remove("is-error", "is-success");
+  }
   if (value && pendingAdminPostImage) {
     pendingAdminPostImage = null;
     if ($("#adminPostImageFile")) $("#adminPostImageFile").value = "";
   }
+  window.clearTimeout(adminPostPreviewTimer);
   if (!value) {
     if (!pendingAdminPostImage) setAdminPostPreview("");
     return;
   }
   try {
     const parsed = new URL(value);
-    setAdminPostPreview(parsed.protocol === "https:" ? value : "");
+    if (parsed.protocol !== "https:") {
+      setAdminPostPreview("");
+      return;
+    }
+    adminPostPreviewTimer = window.setTimeout(() => {
+      if ($("#adminPostImage")?.value.trim() === value && !pendingAdminPostImage) {
+        setAdminPostPreview(value);
+      }
+    }, 350);
   } catch (error) {
     setAdminPostPreview("");
   }
 });
+
 $("#adminPostImageFile")?.addEventListener("change", event => {
   const file = event.target.files && event.target.files[0];
   if (!file) return;
   if (!["image/jpeg", "image/png", "image/webp"].includes(file.type) || file.size > 5 * 1024 * 1024) {
+    pendingAdminPostImage = null;
+    setAdminPostPreview("");
     $("#adminPostFormMessage").textContent = "Choose a JPG, PNG or WebP image under 5 MB.";
+    $("#adminPostFormMessage").classList.remove("is-success");
+    $("#adminPostFormMessage").classList.add("is-error");
     event.target.value = "";
     return;
   }
   pendingAdminPostImage = file;
   $("#adminPostImage").value = "";
+  window.clearTimeout(adminPostPreviewTimer);
   setAdminPostPreview(URL.createObjectURL(file), true);
-  $("#adminPostFormMessage").textContent = "Photo ready to publish.";
+  $("#adminPostFormMessage").textContent = "Preview ready. The image will upload when you publish.";
+  $("#adminPostFormMessage").classList.remove("is-error", "is-success");
 });
-$("#adminPostReset")?.addEventListener("click", resetAdminPostForm);
+$("#adminPostReset")?.addEventListener("click", () => resetAdminPostForm());
+
 $("#adminPostForm")?.addEventListener("submit", async event => {
   event.preventDefault();
   const button = $("#adminPostPublish");
   const message = $("#adminPostFormMessage");
-  button.disabled = true;
+  if (!button || button.disabled) return;
+
+  const postId = $("#adminPostId").value.trim();
+  const defaultLabel = postId ? "SAVE PHOTO" : "PUBLISH PHOTO";
+  if (message) {
+    message.textContent = "";
+    message.classList.remove("is-error", "is-success");
+  }
+
   try {
     let image = $("#adminPostImage").value.trim();
     if (pendingAdminPostImage) {
-      if (message) message.textContent = "Uploading photo…";
+      setAdminPostPublishButton(true, "UPLOADING…");
+      if (message) message.textContent = "Uploading your photo to secure storage…";
       image = await uploadPostPhoto(pendingAdminPostImage);
       $("#adminPostImage").value = image;
       pendingAdminPostImage = null;
       setAdminPostPreview(image);
     }
-    if (!image) throw new Error("Choose a photo or enter a secure image link.");
-    const payload = {
-      id: $("#adminPostId").value.trim(),
-      image
-    };
-    if (message) message.textContent = "Publishing photo…";
+
+    if (!image) throw new Error("Choose a photo or enter a secure HTTPS image link.");
+    let parsedImageUrl;
+    try { parsedImageUrl = new URL(image); }
+    catch (error) { throw new Error("Enter a valid HTTPS image URL or upload a photo."); }
+    if (parsedImageUrl.protocol !== "https:") {
+      throw new Error("Image links must use HTTPS. You can also upload a photo.");
+    }
+
+    setAdminPostPublishButton(true, "CHECKING PREVIEW…");
+    if (message) message.textContent = "Checking that the selected photo can be displayed…";
+    await confirmAdminPostPreview(image);
+
+    setAdminPostPublishButton(true, "SAVING…");
+    if (message) message.textContent = "Saving your post and verifying the stored record…";
     const response = await fetch("/api/portfolio/posts", {
       method: "POST", credentials: "same-origin", cache: "no-store",
       headers: { "Content-Type": "application/json", Accept: "application/json" },
-      body: JSON.stringify(payload)
+      body: JSON.stringify({ id: postId, image })
     });
-    const data = await response.json().catch(() => ({}));
-    if (!response.ok) throw new Error(data.error || "Photo could not be published.");
-    adminPosts = Array.isArray(data.posts) ? data.posts : adminPosts;
-    renderAdminPosts();
-    resetAdminPostForm();
-    await loadPosts(true);
-    if (message) message.textContent = "Photo published.";
-    showToast("Photo published.");
+    const data = await readPostApiResponse(response, "Photo could not be published.");
+    if (!data.saved || !data.post || !data.post.id || data.post.image !== image) {
+      throw new Error("The posts service did not confirm that your photo was saved. Please retry.");
+    }
+
+    if (Array.isArray(data.posts)) {
+      adminPosts = data.posts;
+      portfolioPosts = data.posts;
+      postsRenderIds = "";
+      renderAdminPosts();
+      renderPosts();
+    } else {
+      await loadAdminPosts();
+      await loadPosts(false);
+    }
+
+    resetAdminPostForm(postId
+      ? "Photo updated successfully. Your changes are saved."
+      : "Photo published successfully. It is saved and visible in the posts feed.");
+    showToast(postId ? "Photo updated successfully." : "Photo published successfully.");
   } catch (error) {
-    if (message) message.textContent = error.message || "Photo could not be published.";
-  } finally {
-    button.disabled = false;
+    if (message) {
+      message.textContent = "Failed: " + (error && error.message ? error.message : "The photo could not be saved.");
+      message.classList.remove("is-success");
+      message.classList.add("is-error");
+    }
+    setAdminPostPublishButton(false, defaultLabel);
   }
 });
-
 $("#adminPostList")?.addEventListener("click", async event => {
   const edit = event.target.closest("[data-admin-post-edit]");
   if (edit) {
@@ -1522,8 +1752,8 @@ $("#adminPostList")?.addEventListener("click", async event => {
       method: "DELETE", credentials: "same-origin", cache: "no-store",
       headers: { Accept: "application/json" }
     });
-    const data = await response.json().catch(() => ({}));
-    if (!response.ok) throw new Error(data.error || "Post could not be deleted.");
+    const data = await readPostApiResponse(response, "Post could not be deleted.");
+    if (!data.deleted) throw new Error("The posts service did not confirm the deletion.");
     adminPosts = Array.isArray(data.posts) ? data.posts : adminPosts.filter(item => item.id !== post.id);
     portfolioPosts = portfolioPosts.filter(item => item.id !== post.id);
     postsRenderIds = "";
