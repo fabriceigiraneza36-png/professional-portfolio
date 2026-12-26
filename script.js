@@ -6,7 +6,7 @@ let activePage = "hero";
 const pageHistory = ["hero"];
 let toastTimer = 0;
 const $ = (selector, root = document) => root.querySelector(selector);
-const $ = (selector, root = document) => Array.from(root.querySelectorAll(selector));
+const selectorAll = (selector, root = document) => Array.from(root.querySelectorAll(selector));
 
 
 // Interactive map helpers. Map and geocoding are loaded only when the relevant
@@ -488,11 +488,11 @@ function textKey(element) { return "text." + element.dataset.cmsText; }
 function imageKey(element) { return "image." + element.dataset.cmsImage; }
 function applyCmsFields(fields) {
   cmsFields = Object.assign({}, fields || {});
-  $$("[data-cms-text]").forEach(element => {
+  selectorAll("[data-cms-text]").forEach(element => {
     const key = textKey(element);
     if (typeof cmsFields[key] === "string") element.textContent = cmsFields[key];
   });
-  $$("[data-cms-image]").forEach(element => {
+  selectorAll("[data-cms-image]").forEach(element => {
     const key = imageKey(element);
     if (typeof cmsFields[key] === "string" && cmsFields[key]) element.src = cmsFields[key];
   });
@@ -623,8 +623,8 @@ function renderEditorFields() {
   if (!editorFields) return;
   editorFields.replaceChildren();
   const groups = [
-    { label: "Text and page content", elements: $$("[data-cms-text]") },
-    { label: "Portfolio photographs and artwork", elements: $$("[data-cms-image]") }
+    { label: "Text and page content", elements: selectorAll("[data-cms-text]") },
+    { label: "Portfolio photographs and artwork", elements: selectorAll("[data-cms-image]") }
   ];
   groups.forEach(group => {
     if (!group.elements.length) return;
@@ -704,7 +704,7 @@ async function uploadImage(fileInput, urlInput, key) {
     if (!response.ok || !result.url) throw new Error(result.error || "Upload failed.");
     cmsFields[key] = result.url;
     urlInput.value = result.url;
-    const element = $$("[data-cms-image]").find(item => imageKey(item) === key);
+    const element = selectorAll("[data-cms-image]").find(item => imageKey(item) === key);
     if (element) element.src = result.url;
     if (editorMessage) editorMessage.textContent = "Image uploaded. Save changes to publish it.";
   } catch (error) {
