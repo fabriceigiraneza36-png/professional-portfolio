@@ -4,6 +4,7 @@
 const pageNames = ["hero", "about", "posts", "company", "certificates", "location", "contact"];
 let activePage = "hero";
 const pageHistory = ["hero"];
+const pageExitTimers = new WeakMap();
 let toastTimer = 0;
 var adminPosts = [];
 let pendingAdminPostImage = null;
@@ -13,6 +14,21 @@ let adminPostPreviewTimer = 0;
 let adminPostPublishInFlight = false;
 const $ = (selector, root = document) => root.querySelector(selector);
 const selectorAll = (selector, root = document) => Array.from(root.querySelectorAll(selector));
+
+const PAGE_ENTRY_TARGETS = [
+  ".backb", ".hero-copy", ".hero-art", ".portrait-panel", ".page-copy",
+  ".posts-heading", ".posts-toolbar", ".posts-feed", ".company-art",
+  ".cert-shell", ".map-frame", ".contact-shell"
+].join(",");
+
+function replayPageEntry(page) {
+  selectorAll(PAGE_ENTRY_TARGETS, page).forEach((element, index) => {
+    element.classList.remove("page-entry-item");
+    element.style.setProperty("--page-entry-index", String(Math.min(index, 7)));
+    void element.offsetWidth;
+    element.classList.add("page-entry-item");
+  });
+}
 
 // Stop accidental native navigation even if the publisher's async handler is unavailable.
 // Use delegated handlers so the publisher remains connected even if editor content is
@@ -468,18 +484,34 @@ async function renderPublicLocationMap() {
 function activatePage(name, push = true) {
   if (!pageNames.includes(name) || name === activePage) return;
   if (activePage === "posts" && name !== "posts") stopPostsPolling();
+
   const current = $('.pg[data-page="' + activePage + '"]');
   const next = $('.pg[data-page="' + name + '"]');
   if (!next) return;
   if (push) pageHistory.push(name);
+
   if (current) {
+    const pendingExit = pageExitTimers.get(current);
+    if (pendingExit) window.clearTimeout(pendingExit);
     current.classList.add("leaving");
     current.setAttribute("aria-hidden", "true");
-    window.setTimeout(() => current.classList.remove("on", "leaving"), 330);
+    const exitTimer = window.setTimeout(() => {
+      if (activePage !== current.dataset.page) current.classList.remove("on", "leaving");
+      pageExitTimers.delete(current);
+    }, 340);
+    pageExitTimers.set(current, exitTimer);
   }
+
+  const pendingNextExit = pageExitTimers.get(next);
+  if (pendingNextExit) window.clearTimeout(pendingNextExit);
+  pageExitTimers.delete(next);
+  next.classList.remove("on", "leaving");
+  void next.offsetWidth;
   next.classList.add("on");
   next.setAttribute("aria-hidden", "false");
   activePage = name;
+  replayPageEntry(next);
+
   if (name === "location") window.setTimeout(renderPublicLocationMap, 260);
   if (name === "contact") loadDailyPreview();
   if (name === "posts") startPostsPolling();
@@ -1351,7 +1383,7 @@ function observePostCards() {
     });
     updatePostsCarouselPosition();
   }, { threshold: [0.25, 0.56, 0.75] });
-  $(".post-card", postsFeed).forEach(card => postsObserver.observe(card));
+  selectorAll(".post-card", postsFeed).forEach(card => postsObserver.observe(card));
 }
 function currentPostsDefaultMode() {
   return window.matchMedia("(max-width: 720px)").matches ? "carousel" : "gallery";
@@ -1375,7 +1407,7 @@ function setPostsMode(mode, manual) {
 }
 function updatePostsCarouselPosition() {
   if (!postsFeed || !postsCarouselPosition) return;
-  const cards = $(".post-card", postsFeed);
+  const cards = selectorAll(".post-card", postsFeed);
   if (!cards.length) {
     postsCarouselPosition.textContent = "00 / 00";
     return;
@@ -1387,7 +1419,7 @@ function updatePostsCarouselPosition() {
 function renderPosts() {
   if (!postsFeed) return;
   const ids = portfolioPosts.map(post => post.id).join("|");
-  if (portfolioPosts.length > 0 && ids === postsRenderIds && $(".post-card", postsFeed).length === portfolioPosts.length) {
+  if (portfolioPosts.length > 0 && ids === postsRenderIds && selectorAll(".post-card", postsFeed).length === portfolioPosts.length) {
     portfolioPosts.forEach(post => {
       const card = postsFeed.querySelector('[data-post-id="' + CSS.escape(post.id) + '"]');
       if (card && card.dataset.statsAnimated === "true") updatePostCard(card, post, true);
