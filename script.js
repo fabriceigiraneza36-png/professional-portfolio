@@ -25,6 +25,7 @@ let selectedAdminLocation = null;
 let adminReverseController = null;
 let adminReverseTimer = 0;
 let adminLocationSelectionVersion = 0;
+let adminGeoPermissionStatus = null;
 const adminReverseCache = new Map();
 
 function loadLocationMapLibrary() {
@@ -233,45 +234,113 @@ async function saveAdminProfileLocation() {
   }
 }
 
+function adminLocationPermissionHelp() {
+  return "Location is blocked for this site. Open the browser's site permissions, set Location to Allow, and check that Location services are enabled on your device. You can still choose a point on the map.";
+}
+async function readAdminLocationPermission() {
+  if (!navigator.geolocation) return "unsupported";
+  if (!navigator.permissions || typeof navigator.permissions.query !== "function") return "unknown";
+  try {
+    adminGeoPermissionStatus = await navigator.permissions.query({ name: "geolocation" });
+    if (adminGeoPermissionStatus && !adminGeoPermissionStatus._portfolioLocationBound) {
+      adminGeoPermissionStatus._portfolioLocationBound = true;
+      adminGeoPermissionStatus.onchange = () => {
+        if (adminGeoPermissionStatus.state === "denied") {
+          setAdminLocationStatus(adminLocationPermissionHelp());
+        } else if (adminGeoPermissionStatus.state === "granted") {
+          setAdminLocationStatus("Location access is allowed. Use the button again to detect your position.");
+        }
+      };
+    }
+    return adminGeoPermissionStatus.state || "unknown";
+  } catch (error) {
+    return "unknown";
+  }
+}
+function getAdminLocationErrorMessage(error) {
+  if (error && error.code === 1) return adminLocationPermissionHelp();
+  if (error && error.code === 2) {
+    return "Your device could not determine a position. Turn on Location services, check your connection, and retry, or choose a point on the map.";
+  }
+  if (error && error.code === 3) {
+    return "The location request timed out. Move to an open area and retry, or choose a point on the map.";
+  }
+  return "Your position could not be detected. Check browser and device location settings, then retry or choose a point on the map.";
+}
+async function requestAdminDeviceLocation(detectButton) {
+  if (!navigator.geolocation) {
+    setAdminLocationStatus("This browser does not provide location access. You can still tap the map to choose a point.");
+    return;
+  }
+  const isSecure = window.isSecureContext || window.location.protocol === "https:" ||
+    window.location.hostname === "localhost" || window.location.hostname.endsWith(".localhost");
+  if (!isSecure) {
+    setAdminLocationStatus("Device location requires a secure HTTPS connection. Open this portfolio over HTTPS or choose a point on the map.");
+    return;
+  }
+
+  detectButton.disabled = true;
+  try {
+    const permission = await readAdminLocationPermission();
+    if (permission === "denied") {
+      setAdminLocationStatus(adminLocationPermissionHelp());
+      return;
+    }
+    setAdminLocationStatus(permission === "granted"
+      ? "Getting your device position…"
+      : "Your browser may ask for location access. Choose Allow when prompted…");
+
+    const locate = options => new Promise((resolve, reject) => {
+      navigator.geolocation.getCurrentPosition(resolve, reject, options);
+    });
+    let position;
+    try {
+      position = await locate({ enableHighAccuracy: false, timeout: 12000, maximumAge: 300000 });
+    } catch (firstError) {
+      if (firstError && firstError.code === 1) throw firstError;
+      setAdminLocationStatus("A quick location fix was unavailable. Trying a more accurate request…");
+      position = await locate({ enableHighAccuracy: true, timeout: 20000, maximumAge: 0 });
+    }
+
+    const lat = Number(position.coords.latitude);
+    const lng = Number(position.coords.longitude);
+    if (!Number.isFinite(lat) || !Number.isFinite(lng)) {
+      throw new Error("The device returned invalid coordinates. Choose a point on the map instead.");
+    }
+    const accuracy = Number(position.coords.accuracy);
+    setAdminLocationPoint(lng, lat, {
+      zoom: Number.isFinite(accuracy) && accuracy > 700 ? 14 : 16
+    });
+    setAdminLocationStatus(Number.isFinite(accuracy) && accuracy > 0
+      ? "Device location found (about " + Math.round(accuracy) + " m accuracy). Finding the place name…"
+      : "Device location found. Finding the place name…");
+  } catch (error) {
+    setAdminLocationStatus(error && error.code ? getAdminLocationErrorMessage(error) :
+      (error.message || "Your position could not be detected. Choose a point on the map instead."));
+  } finally {
+    detectButton.disabled = false;
+  }
+}
 function initAdminLocationControls() {
   const detectButton = $("#adminLocationDetect");
   const confirmButton = $("#adminLocationConfirm");
   if (detectButton && detectButton.dataset.bound !== "true") {
     detectButton.dataset.bound = "true";
-    detectButton.addEventListener("click", () => {
-      if (!navigator.geolocation) {
-        setAdminLocationStatus("This device does not provide location access. Tap the map to choose a point.");
-        return;
-      }
-      detectButton.disabled = true;
-      setAdminLocationStatus("Requesting your device location…");
-      navigator.geolocation.getCurrentPosition(position => {
-        detectButton.disabled = false;
-        const lat = position.coords.latitude;
-        const lng = position.coords.longitude;
-        setAdminLocationPoint(lng, lat, { zoom: 16 });
-        const accuracy = Number(position.coords.accuracy);
-        if (Number.isFinite(accuracy) && accuracy > 0) {
-          setAdminLocationStatus("Device location found (approximately " +
-            Math.round(accuracy) + " m accuracy). Finding the place name…");
-        }
-      }, error => {
-        detectButton.disabled = false;
-        const messages = {
-          1: "Location permission was denied. You can still tap the map to choose a point.",
-          2: "Your device location is unavailable. You can still tap the map to choose a point.",
-          3: "The location request timed out. Try again or tap the map to choose a point."
-        };
-        setAdminLocationStatus(messages[error.code] || "Could not detect your location. Tap the map to choose a point.");
-      }, { enableHighAccuracy: true, timeout: 14000, maximumAge: 60000 });
-    });
+    detectButton.addEventListener("click", () => requestAdminDeviceLocation(detectButton));
   }
   if (confirmButton && confirmButton.dataset.bound !== "true") {
     confirmButton.dataset.bound = "true";
     confirmButton.addEventListener("click", saveAdminProfileLocation);
   }
+  if (detectButton) {
+    readAdminLocationPermission().then(permission => {
+      if (permission === "denied") setAdminLocationStatus(adminLocationPermissionHelp());
+      else if (permission === "unsupported") {
+        setAdminLocationStatus("This browser does not provide device location. Tap the map to choose a point.");
+      }
+    });
+  }
 }
-
 async function initAdminLocationMap() {
   const container = $("#adminLocationMap");
   if (!container) return;
@@ -769,6 +838,9 @@ let postsObserver = null;
 let postsUserActiveUntil = 0;
 let postsRenderIds = "";
 let visitorIdentityCache = "";
+let postDetailModal = null;
+let activePostDetailId = "";
+let postDetailReturnFocus = null;
 
 function getVisitorIdentity() {
   if (visitorIdentityCache) return visitorIdentityCache;
@@ -822,76 +894,154 @@ function makePostAction(iconClass, label, action, count, liked) {
 function makePostCard(post) {
   const card = makePostNode("article", "post-card");
   card.dataset.postId = post.id;
-  const header = makePostNode("header", "post-card-header");
-  const avatar = makePostNode("span", "post-avatar", "FI");
-  avatar.setAttribute("aria-hidden", "true");
-  const author = makePostNode("span", "post-author", "Fabrice IGIRANEZA");
-  const date = makePostNode("time", "post-date", postDate(post.createdAt));
-  date.dateTime = post.createdAt || "";
-  const identity = makePostNode("div", "post-identity");
-  identity.append(author, date);
-  const menu = makePostNode("span", "post-mark", "FI");
-  menu.setAttribute("aria-label", "Posted by Fabrice IGIRANEZA");
-  header.append(avatar, identity, menu);
 
-  const media = makePostNode("div", "post-media");
+  const media = makePostNode("button", "post-media");
+  media.type = "button";
+  media.dataset.postOpen = "true";
+  media.setAttribute("aria-label", "Open photo");
   const image = document.createElement("img");
   image.src = post.image;
-  image.alt = post.alt || post.title || "Photo shared by Fabrice IGIRANEZA";
+  image.alt = "Photo shared by Fabrice IGIRANEZA";
   image.loading = "lazy";
   image.decoding = "async";
   media.appendChild(image);
 
-  const actions = makePostNode("div", "post-actions");
+  card.appendChild(media);
+  return card;
+}
+function ensurePostDetailModal() {
+  if (postDetailModal) return postDetailModal;
+
+  const modal = makePostNode("div", "post-detail-modal");
+  modal.id = "postDetailModal";
+  modal.hidden = true;
+  modal.setAttribute("role", "dialog");
+  modal.setAttribute("aria-modal", "true");
+  modal.setAttribute("aria-label", "Photo details");
+
+  const backdrop = makePostNode("button", "post-detail-backdrop");
+  backdrop.type = "button";
+  backdrop.dataset.postDetailClose = "true";
+  backdrop.setAttribute("aria-label", "Close photo details");
+
+  const panel = makePostNode("section", "post-detail-panel");
+  const media = makePostNode("div", "post-detail-media");
+  const image = document.createElement("img");
+  image.className = "post-detail-image";
+  image.alt = "Photo shared by Fabrice IGIRANEZA";
+  image.decoding = "async";
+  media.appendChild(image);
+
+  const side = makePostNode("div", "post-detail-side");
+  const top = makePostNode("div", "post-detail-top");
+  const close = makePostNode("button", "post-detail-close");
+  close.type = "button";
+  close.dataset.postDetailClose = "true";
+  close.setAttribute("aria-label", "Close photo details");
+  close.innerHTML = '<i class="fa-solid fa-xmark" aria-hidden="true"></i>';
+  top.appendChild(close);
+
+  const actions = makePostNode("div", "post-actions post-detail-actions");
   actions.append(
-    makePostAction("fa-regular fa-heart", "Like post", "like", post.likes, post.likedByMe),
-    makePostAction("fa-regular fa-comment", "Comment on post", "comment", (post.comments || []).length, false)
+    makePostAction("fa-regular fa-heart", "Like photo", "like", 0, false),
+    makePostAction("fa-regular fa-comment", "Comment on photo", "comment", 0, false)
   );
   const views = makePostNode("div", "post-view-count");
   const eye = makePostNode("i", "fa-regular fa-eye");
   eye.setAttribute("aria-hidden", "true");
-  views.append(eye, makePostNode("span", "", "0"));
-  views.lastChild.dataset.stat = "views";
-  views.lastChild.dataset.count = "0";
+  const viewCount = makePostNode("span", "", "0");
+  viewCount.dataset.stat = "views";
+  viewCount.dataset.count = "0";
+  views.append(eye, viewCount);
   actions.appendChild(views);
 
-  const caption = makePostNode("div", "post-caption");
-  caption.appendChild(makePostNode("strong", "", post.title || "A moment from the journey"));
-  if (post.caption) caption.appendChild(makePostNode("p", "", post.caption));
-  if (post.location) {
-    const location = makePostNode("span", "post-location");
-    location.appendChild(makePostNode("i", "fa-solid fa-location-dot"));
-    location.appendChild(document.createTextNode(" " + post.location));
-    caption.appendChild(location);
-  }
-
-  const comments = makePostNode("div", "post-comments");
+  const comments = makePostNode("div", "post-comments post-detail-comments");
   comments.dataset.commentList = "true";
-  renderPostComments(comments, post.comments || []);
   const form = document.createElement("form");
-  form.className = "post-comment-form";
+  form.className = "post-comment-form post-detail-comment-form";
   form.dataset.commentForm = "true";
+
   const name = document.createElement("input");
   name.type = "text";
   name.name = "name";
   name.maxLength = 32;
   name.autocomplete = "nickname";
-  name.placeholder = "Name";
+  name.placeholder = "Your name (optional)";
   name.setAttribute("aria-label", "Your name");
+
   const input = document.createElement("input");
   input.type = "text";
   input.name = "comment";
   input.maxLength = 500;
   input.required = true;
-  input.placeholder = "Add a comment…";
+  input.placeholder = "Write a comment…";
   input.setAttribute("aria-label", "Write a comment");
-  const send = makePostNode("button", "post-comment-send", "Post");
+
+  const send = makePostNode("button", "post-comment-send");
   send.type = "submit";
+  send.setAttribute("aria-label", "Send comment");
+  send.innerHTML = '<i class="fa-solid fa-arrow-up" aria-hidden="true"></i>';
   form.append(name, input, send);
 
-  card.append(header, media, actions, caption, comments, form);
-  card._postSnapshot = { comments: (post.comments || []).length };
-  return card;
+  side.append(top, actions, comments, form);
+  panel.append(media, side);
+  modal.append(backdrop, panel);
+  document.body.appendChild(modal);
+
+  modal.addEventListener("click", event => {
+    const closeTarget = event.target.closest("[data-post-detail-close]");
+    if (closeTarget) {
+      closePostDetail();
+      return;
+    }
+    const action = event.target.closest("[data-post-action]");
+    if (!action || !activePostDetailId) return;
+    if (action.dataset.postAction === "like") togglePostLike(activePostDetailId, action);
+    if (action.dataset.postAction === "comment") {
+      const field = modal.querySelector('[name="comment"]');
+      if (field) field.focus({ preventScroll: true });
+    }
+  });
+  modal.addEventListener("submit", event => {
+    const commentForm = event.target.closest("[data-comment-form]");
+    if (!commentForm) return;
+    event.preventDefault();
+    submitPostComment(commentForm);
+  });
+  document.addEventListener("keydown", event => {
+    if (event.key === "Escape" && postDetailModal && !postDetailModal.hidden) closePostDetail();
+  });
+
+  postDetailModal = modal;
+  return modal;
+}
+function openPostDetail(post, trigger) {
+  if (!post || !post.image) return;
+  const modal = ensurePostDetailModal();
+  activePostDetailId = post.id;
+  modal.dataset.postId = post.id;
+  postDetailReturnFocus = trigger || document.activeElement;
+  const image = modal.querySelector(".post-detail-image");
+  image.src = post.image;
+  image.alt = "Photo shared by Fabrice IGIRANEZA";
+  modal._postSnapshot = { comments: -1 };
+  modal.hidden = false;
+  document.body.classList.add("post-detail-open");
+  updatePostCard(null, post, false);
+  requestAnimationFrame(() => {
+    const close = modal.querySelector(".post-detail-close");
+    if (close) close.focus({ preventScroll: true });
+  });
+}
+function closePostDetail() {
+  if (!postDetailModal || postDetailModal.hidden) return;
+  postDetailModal.hidden = true;
+  activePostDetailId = "";
+  document.body.classList.remove("post-detail-open");
+  if (postDetailReturnFocus && postDetailReturnFocus.isConnected) {
+    postDetailReturnFocus.focus({ preventScroll: true });
+  }
+  postDetailReturnFocus = null;
 }
 function renderPostComments(container, comments) {
   container.replaceChildren();
@@ -932,12 +1082,13 @@ function animatePostNumber(element, target, animate) {
   requestAnimationFrame(draw);
 }
 function updatePostCard(card, post, animate) {
+  if (!postDetailModal || postDetailModal.hidden || activePostDetailId !== post.id) return;
   const values = { likes: post.likes, comments: (post.comments || []).length, views: post.views };
   Object.keys(values).forEach(key => {
-    const node = card.querySelector('[data-stat="' + key + '"]');
+    const node = postDetailModal.querySelector('[data-stat="' + key + '"]');
     if (node) animatePostNumber(node, values[key], animate);
   });
-  const like = card.querySelector('[data-post-action="like"]');
+  const like = postDetailModal.querySelector('[data-post-action="like"]');
   if (like) {
     like.classList.toggle("is-liked", Boolean(post.likedByMe));
     like.setAttribute("aria-pressed", post.likedByMe ? "true" : "false");
@@ -947,10 +1098,10 @@ function updatePostCard(card, post, animate) {
       icon.classList.toggle("fa-regular", !post.likedByMe);
     }
   }
-  const commentList = card.querySelector("[data-comment-list]");
-  if (commentList && card._postSnapshot?.comments !== (post.comments || []).length) {
+  const commentList = postDetailModal.querySelector("[data-comment-list]");
+  if (commentList && postDetailModal._postSnapshot?.comments !== (post.comments || []).length) {
     renderPostComments(commentList, post.comments || []);
-    card._postSnapshot = { comments: (post.comments || []).length };
+    postDetailModal._postSnapshot = { comments: (post.comments || []).length };
   }
 }
 function observePostCards() {
@@ -1058,8 +1209,7 @@ async function postAction(postId, action, payload) {
   if (!response.ok || !data.post) throw new Error(data.error || "This action could not be completed.");
   const index = portfolioPosts.findIndex(post => post.id === postId);
   if (index >= 0) portfolioPosts[index] = data.post;
-  const card = postsFeed && postsFeed.querySelector('[data-post-id="' + CSS.escape(postId) + '"]');
-  if (card) updatePostCard(card, data.post, true);
+  updatePostCard(null, data.post, true);
   return data.post;
 }
 async function recordPostView(postId) {
@@ -1073,8 +1223,7 @@ async function togglePostLike(postId, button) {
   finally { if (button) button.disabled = false; }
 }
 async function submitPostComment(form) {
-  const card = form.closest(".post-card");
-  const postId = card && card.dataset.postId;
+  const postId = postDetailModal && postDetailModal.dataset.postId;
   const field = form.querySelector('[name="comment"]');
   const nameField = form.querySelector('[name="name"]');
   const text = field && field.value.trim();
@@ -1096,23 +1245,16 @@ async function submitPostComment(form) {
 }
 if (postsFeed) {
   postsFeed.addEventListener("click", event => {
-    const action = event.target.closest("[data-post-action]");
-    if (!action) return;
-    const card = action.closest(".post-card");
-    if (!card) return;
-    const postId = card.dataset.postId;
-    const type = action.dataset.postAction;
-    if (type === "like") togglePostLike(postId, action);
-    if (type === "comment") {
-      const input = card.querySelector('[name="comment"]');
-      if (input) input.focus({ preventScroll: true });
+    if (postsFeed._suppressNextPostClick) {
+      event.preventDefault();
+      postsFeed._suppressNextPostClick = false;
+      return;
     }
-  });
-  postsFeed.addEventListener("submit", event => {
-    const form = event.target.closest("[data-comment-form]");
-    if (!form) return;
-    event.preventDefault();
-    submitPostComment(form);
+    const opener = event.target.closest("[data-post-open]");
+    if (!opener) return;
+    const card = opener.closest(".post-card");
+    const post = card && portfolioPosts.find(item => item.id === card.dataset.postId);
+    if (post) openPostDetail(post, opener);
   });
   postsFeed.addEventListener("scroll", () => {
     updatePostsCarouselPosition();
@@ -1121,7 +1263,7 @@ if (postsFeed) {
   }, { passive: true });
   postsFeed.addEventListener("pointerdown", event => {
     if (postsMode !== "carousel" || event.pointerType !== "mouse" || event.button !== 0 ||
-        event.target.closest("button,input,textarea,a")) return;
+        event.target.closest("input,textarea,a,[data-post-action]")) return;
     postsFeed._dragStart = { x: event.clientX, scroll: postsFeed.scrollLeft, pointerId: event.pointerId };
     postsFeed.classList.add("is-dragging");
     postsFeed.setPointerCapture(event.pointerId);
@@ -1130,7 +1272,15 @@ if (postsFeed) {
     if (!postsFeed._dragStart) return;
     postsFeed.scrollLeft = postsFeed._dragStart.scroll - (event.clientX - postsFeed._dragStart.x);
   });
-  const endPostDrag = () => { postsFeed._dragStart = null; postsFeed.classList.remove("is-dragging"); };
+  const endPostDrag = () => {
+    const drag = postsFeed._dragStart;
+    if (drag && Math.abs(postsFeed.scrollLeft - drag.scroll) > 8) {
+      postsFeed._suppressNextPostClick = true;
+      window.setTimeout(() => { postsFeed._suppressNextPostClick = false; }, 180);
+    }
+    postsFeed._dragStart = null;
+    postsFeed.classList.remove("is-dragging");
+  };
   postsFeed.addEventListener("pointerup", endPostDrag);
   postsFeed.addEventListener("pointercancel", endPostDrag);
   postsFeed.addEventListener("keydown", event => {
@@ -1139,6 +1289,7 @@ if (postsFeed) {
     if (event.key === "ArrowLeft") { event.preventDefault(); movePostsCarousel(-1); }
   });
 }
+
 function movePostsCarousel(direction) {
   if (!postsFeed) return;
   const cards = $(".post-card", postsFeed);
@@ -1212,51 +1363,72 @@ function renderAdminPosts() {
   const list = $("#adminPostList");
   const count = $("#adminPostCount");
   if (!list) return;
-  if (count) count.textContent = adminPosts.length + (adminPosts.length === 1 ? " post" : " posts");
+  if (count) count.textContent = adminPosts.length + (adminPosts.length === 1 ? " image" : " images");
   list.replaceChildren();
   if (!adminPosts.length) {
-    list.appendChild(makePostNode("p", "admin-post-list-empty", "No posts published yet. Add your first post above."));
+    list.appendChild(makePostNode("p", "admin-post-list-empty", "No photos published yet."));
     return;
   }
   adminPosts.forEach(post => {
+    if (!post.image) return;
     const row = makePostNode("article", "admin-post-row");
     const image = document.createElement("img");
     image.src = post.image;
     image.alt = "";
     image.loading = "lazy";
-    const content = makePostNode("div", "admin-post-row-copy");
-    content.append(makePostNode("strong", "", post.title), makePostNode("small", "", postDate(post.createdAt)));
     const actions = makePostNode("div", "admin-post-row-actions");
-    const edit = makePostNode("button", "", "Edit");
+    const edit = makePostNode("button", "");
     edit.type = "button";
     edit.dataset.adminPostEdit = post.id;
-    const remove = makePostNode("button", "is-danger", "Delete");
+    edit.setAttribute("aria-label", "Replace photo");
+    edit.title = "Replace photo";
+    edit.innerHTML = '<i class="fa-solid fa-pen" aria-hidden="true"></i>';
+    const remove = makePostNode("button", "is-danger");
     remove.type = "button";
     remove.dataset.adminPostDelete = post.id;
+    remove.setAttribute("aria-label", "Delete photo");
+    remove.title = "Delete photo";
+    remove.innerHTML = '<i class="fa-solid fa-trash" aria-hidden="true"></i>';
     actions.append(edit, remove);
-    row.append(image, content, actions);
+    row.append(image, actions);
     list.appendChild(row);
   });
+}
+let pendingAdminPostPreviewUrl = "";
+function setAdminPostPreview(source, isObjectUrl = false) {
+  const wrapper = $("#adminPostPreview");
+  const image = $("#adminPostPreviewImage");
+  if (pendingAdminPostPreviewUrl && pendingAdminPostPreviewUrl !== source) {
+    URL.revokeObjectURL(pendingAdminPostPreviewUrl);
+  }
+  pendingAdminPostPreviewUrl = isObjectUrl ? source : "";
+  if (!wrapper || !image) return;
+  if (!source) {
+    image.removeAttribute("src");
+    wrapper.hidden = true;
+    return;
+  }
+  image.src = source;
+  wrapper.hidden = false;
 }
 function resetAdminPostForm() {
   const form = $("#adminPostForm");
   if (form) form.reset();
   if ($("#adminPostId")) $("#adminPostId").value = "";
   pendingAdminPostImage = null;
+  setAdminPostPreview("");
   if ($("#adminPostFormMessage")) $("#adminPostFormMessage").textContent = "";
-  if ($("#adminPostPublish")) $("#adminPostPublish").querySelector("span").textContent = "PUBLISH POST";
+  if ($("#adminPostPublish")) $("#adminPostPublish").querySelector("span").textContent = "PUBLISH PHOTO";
 }
 function editAdminPost(postId) {
   const post = adminPosts.find(item => item.id === postId);
   if (!post) return;
   $("#adminPostId").value = post.id;
-  $("#adminPostTitle").value = post.title || "";
-  $("#adminPostCaption").value = post.caption || "";
-  $("#adminPostLocation").value = post.location || "";
   $("#adminPostImage").value = post.image || "";
   pendingAdminPostImage = null;
-  $("#adminPostPublish").querySelector("span").textContent = "SAVE POST";
-  $("#adminPostFormMessage").textContent = "Editing: " + post.title;
+  setAdminPostPreview(post.image || "");
+  $("#adminPostPublish").querySelector("span").textContent = "SAVE PHOTO";
+  $("#adminPostFormMessage").textContent = "Choose a replacement image, then save.";
   $("#adminPostForm").scrollIntoView({ behavior: "smooth", block: "nearest" });
 }
 async function uploadPostPhoto(file) {
@@ -1275,6 +1447,23 @@ async function uploadPostPhoto(file) {
   if (!response.ok || !data.url) throw new Error(data.error || "Photo upload failed.");
   return data.url;
 }
+$("#adminPostImage")?.addEventListener("input", event => {
+  const value = event.target.value.trim();
+  if (value && pendingAdminPostImage) {
+    pendingAdminPostImage = null;
+    if ($("#adminPostImageFile")) $("#adminPostImageFile").value = "";
+  }
+  if (!value) {
+    if (!pendingAdminPostImage) setAdminPostPreview("");
+    return;
+  }
+  try {
+    const parsed = new URL(value);
+    setAdminPostPreview(parsed.protocol === "https:" ? value : "");
+  } catch (error) {
+    setAdminPostPreview("");
+  }
+});
 $("#adminPostImageFile")?.addEventListener("change", event => {
   const file = event.target.files && event.target.files[0];
   if (!file) return;
@@ -1284,7 +1473,9 @@ $("#adminPostImageFile")?.addEventListener("change", event => {
     return;
   }
   pendingAdminPostImage = file;
-  $("#adminPostFormMessage").textContent = "Ready to upload: " + file.name;
+  $("#adminPostImage").value = "";
+  setAdminPostPreview(URL.createObjectURL(file), true);
+  $("#adminPostFormMessage").textContent = "Photo ready to publish.";
 });
 $("#adminPostReset")?.addEventListener("click", resetAdminPostForm);
 $("#adminPostForm")?.addEventListener("submit", async event => {
@@ -1295,38 +1486,38 @@ $("#adminPostForm")?.addEventListener("submit", async event => {
   try {
     let image = $("#adminPostImage").value.trim();
     if (pendingAdminPostImage) {
-      if (message) message.textContent = "Uploading post photo…";
+      if (message) message.textContent = "Uploading photo…";
       image = await uploadPostPhoto(pendingAdminPostImage);
       $("#adminPostImage").value = image;
       pendingAdminPostImage = null;
+      setAdminPostPreview(image);
     }
+    if (!image) throw new Error("Choose a photo or enter a secure image link.");
     const payload = {
       id: $("#adminPostId").value.trim(),
-      title: $("#adminPostTitle").value.trim(),
-      caption: $("#adminPostCaption").value.trim(),
-      location: $("#adminPostLocation").value.trim(),
       image
     };
-    if (message) message.textContent = "Publishing post…";
+    if (message) message.textContent = "Publishing photo…";
     const response = await fetch("/api/portfolio/posts", {
       method: "POST", credentials: "same-origin", cache: "no-store",
       headers: { "Content-Type": "application/json", Accept: "application/json" },
       body: JSON.stringify(payload)
     });
     const data = await response.json().catch(() => ({}));
-    if (!response.ok) throw new Error(data.error || "Post could not be published.");
+    if (!response.ok) throw new Error(data.error || "Photo could not be published.");
     adminPosts = Array.isArray(data.posts) ? data.posts : adminPosts;
     renderAdminPosts();
     resetAdminPostForm();
     await loadPosts(true);
-    if (message) message.textContent = "Post published.";
-    showToast("Post published.");
+    if (message) message.textContent = "Photo published.";
+    showToast("Photo published.");
   } catch (error) {
-    if (message) message.textContent = error.message || "Post could not be published.";
+    if (message) message.textContent = error.message || "Photo could not be published.";
   } finally {
     button.disabled = false;
   }
 });
+
 $("#adminPostList")?.addEventListener("click", async event => {
   const edit = event.target.closest("[data-admin-post-edit]");
   if (edit) {

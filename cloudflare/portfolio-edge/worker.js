@@ -976,6 +976,10 @@ function normalizePostsStore(value) {
     post.likedBy = Array.isArray(post.likedBy) ? post.likedBy.slice(-POST_VISITOR_LIMIT) : [];
     post.viewedBy = Array.isArray(post.viewedBy) ? post.viewedBy.slice(-POST_VISITOR_LIMIT) : [];
     post.comments = Array.isArray(post.comments) ? post.comments.slice(-POST_COMMENT_LIMIT) : [];
+    delete post.title;
+    delete post.caption;
+    delete post.location;
+    post.alt = "Photo shared by Fabrice IGIRANEZA";
     post.likes = post.likedBy.length;
     post.views = post.viewedBy.length;
     return post;
@@ -1014,11 +1018,8 @@ async function hashPostVisitor(value) {
 function toPublicPost(post, viewerHash) {
   return {
     id: post.id,
-    title: post.title,
-    caption: post.caption,
-    location: post.location,
     image: post.image,
-    alt: post.alt,
+    alt: "Photo shared by Fabrice IGIRANEZA",
     createdAt: post.createdAt,
     updatedAt: post.updatedAt,
     likes: Array.isArray(post.likedBy) ? post.likedBy.length : 0,
@@ -1065,12 +1066,8 @@ async function portfolioPostsRoute(request, env, incoming) {
     }
     let body;
     try { body = await request.json(); } catch { return adminJson({ error: "Invalid post content." }, 400); }
-    const title = cleanPostText(body && body.title, 100);
-    const caption = cleanPostText(body && body.caption, 1200);
-    const location = cleanPostText(body && body.location, 90);
     const image = String(body && body.image || "").trim();
     const id = String(body && body.id || "");
-    if (!title) return adminJson({ error: "Add a title before publishing." }, 400);
     if (!validCmsImageUrl(image)) return adminJson({ error: "Choose a valid HTTPS image or upload a photo." }, 400);
     let savedPost;
     try {
@@ -1078,22 +1075,19 @@ async function portfolioPostsRoute(request, env, incoming) {
         const existing = id ? current.posts.find(post => post.id === id) : null;
         if (id && !existing) throw new Error("Post not found.");
         if (existing) {
-          existing.title = title;
-          existing.caption = caption;
-          existing.location = location;
+          delete existing.title;
+          delete existing.caption;
+          delete existing.location;
           existing.image = image;
-          existing.alt = title;
+          existing.alt = "Photo shared by Fabrice IGIRANEZA";
           existing.updatedAt = new Date().toISOString();
           savedPost = existing;
         } else {
           const now = new Date().toISOString();
           savedPost = {
             id: crypto.randomUUID(),
-            title,
-            caption,
-            location,
             image,
-            alt: title,
+            alt: "Photo shared by Fabrice IGIRANEZA",
             createdAt: now,
             updatedAt: now,
             likedBy: [],
