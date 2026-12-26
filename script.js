@@ -435,9 +435,9 @@ function makePostAction(iconClass, label, action, count, liked) {
   const icon = document.createElement("i");
   icon.className = iconClass;
   button.appendChild(icon);
-  const value = makePostNode("span", "post-action-count", shortPostCount(count));
+  const value = makePostNode("span", "post-action-count", "0");
   value.dataset.stat = action === "like" ? "likes" : action === "comment" ? "comments" : "views";
-  value.dataset.count = String(count || 0);
+  value.dataset.count = "0";
   button.appendChild(value);
   return button;
 }
@@ -472,9 +472,9 @@ function makePostCard(post) {
   const views = makePostNode("div", "post-view-count");
   const eye = makePostNode("i", "fa-regular fa-eye");
   eye.setAttribute("aria-hidden", "true");
-  views.append(eye, makePostNode("span", "", shortPostCount(post.views)));
+  views.append(eye, makePostNode("span", "", "0"));
   views.lastChild.dataset.stat = "views";
-  views.lastChild.dataset.count = String(post.views || 0);
+  views.lastChild.dataset.count = "0";
   actions.appendChild(views);
 
   const caption = makePostNode("div", "post-caption");
@@ -563,6 +563,11 @@ function updatePostCard(card, post, animate) {
   if (like) {
     like.classList.toggle("is-liked", Boolean(post.likedByMe));
     like.setAttribute("aria-pressed", post.likedByMe ? "true" : "false");
+    const icon = like.querySelector("i");
+    if (icon) {
+      icon.classList.toggle("fa-solid", Boolean(post.likedByMe));
+      icon.classList.toggle("fa-regular", !post.likedByMe);
+    }
   }
   const commentList = card.querySelector("[data-comment-list]");
   if (commentList && card._postSnapshot?.comments !== (post.comments || []).length) {
@@ -635,7 +640,7 @@ function renderPosts() {
   if (portfolioPosts.length > 0 && ids === postsRenderIds && $(".post-card", postsFeed).length === portfolioPosts.length) {
     portfolioPosts.forEach(post => {
       const card = postsFeed.querySelector('[data-post-id="' + CSS.escape(post.id) + '"]');
-      if (card) updatePostCard(card, post, card.dataset.statsAnimated === "true");
+      if (card && card.dataset.statsAnimated === "true") updatePostCard(card, post, true);
     });
     return;
   }
