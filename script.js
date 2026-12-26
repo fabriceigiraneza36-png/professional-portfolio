@@ -32,60 +32,6 @@ function replayPageEntry(page) {
   });
 }
 
-
-/* Homepage portrait viewer and its deliberate two-second ripple transition. */
-let portraitOpenTimer = 0;
-let portraitOpenInProgress = false;
-const portraitTrigger = $("#heroPortraitTrigger");
-const portraitViewer = $("#portraitViewer");
-const portraitViewerImage = $("#portraitViewerImage");
-const portraitViewerClose = $("#portraitViewerClose");
-
-function cancelPortraitOpening() {
-  if (portraitOpenTimer) window.clearTimeout(portraitOpenTimer);
-  portraitOpenTimer = 0;
-  portraitOpenInProgress = false;
-  portraitTrigger?.classList.remove("is-rippling");
-  portraitTrigger?.removeAttribute("aria-busy");
-}
-function closePortraitViewer() {
-  if (portraitViewer?.open) portraitViewer.close();
-}
-portraitTrigger?.addEventListener("click", () => {
-  if (portraitOpenInProgress || portraitViewer?.open) return;
-  const image = portraitTrigger.querySelector(".hero-portrait");
-  if (!image) return;
-  portraitOpenInProgress = true;
-  portraitTrigger.classList.add("is-rippling");
-  portraitTrigger.setAttribute("aria-busy", "true");
-  portraitOpenTimer = window.setTimeout(() => {
-    portraitOpenTimer = 0;
-    portraitOpenInProgress = false;
-    portraitTrigger.classList.remove("is-rippling");
-    portraitTrigger.removeAttribute("aria-busy");
-    if (!portraitViewer || !portraitViewerImage) return;
-    portraitViewerImage.src = image.currentSrc || image.src;
-    portraitViewerImage.alt = image.alt || "Fabrice IGIRANEZA";
-    if (typeof portraitViewer.showModal === "function") {
-      portraitViewer.showModal();
-      portraitViewer.classList.add("is-visible");
-    }
-  }, 2000);
-});
-portraitViewerClose?.addEventListener("click", closePortraitViewer);
-portraitViewer?.addEventListener("click", event => {
-  if (event.target === portraitViewer) closePortraitViewer();
-});
-portraitViewer?.addEventListener("close", () => {
-  portraitViewer.classList.remove("is-visible");
-  if (portraitViewerImage) portraitViewerImage.removeAttribute("src");
-});
-document.addEventListener("visibilitychange", () => {
-  if (document.hidden) cancelPortraitOpening();
-});
-const copyrightYear = $("#copyrightYear");
-if (copyrightYear) copyrightYear.textContent = String(new Date().getFullYear());
-
 // Stop accidental native navigation even if the publisher's async handler is unavailable.
 // Use delegated handlers so the publisher remains connected even if editor content is
 // re-rendered. Native URL validation is disabled on the form; this handler always
@@ -539,7 +485,6 @@ async function renderPublicLocationMap() {
 
 function activatePage(name, push = true) {
   if (!pageNames.includes(name) || name === activePage) return;
-  if (name !== "hero" && portraitOpenInProgress) cancelPortraitOpening();
   if (activePage === "posts" && name !== "posts") stopPostsPolling();
 
   const current = $('.pg[data-page="' + activePage + '"]');

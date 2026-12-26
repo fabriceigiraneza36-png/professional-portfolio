@@ -1,5 +1,7 @@
 "use strict";
 
+const CMS_IMAGE_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
+
 const ORIGIN = "https://fabrice36.vercel.app";
 const PUBLIC_SHOTS = "https://pub-f48ee2024d3a41c5ba0bc4e7b2fe6c38.r2.dev";
 const MANIFEST_KEY = "portfolio/workshots/live/manifest.json";
