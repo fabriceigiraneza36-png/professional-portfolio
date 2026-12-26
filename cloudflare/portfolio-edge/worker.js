@@ -749,7 +749,7 @@ function base64UrlEncode(value) {
   const bytes = new TextEncoder().encode(value);
   let binary = "";
   for (let index = 0; index < bytes.length; index += 1) binary += String.fromCharCode(bytes[index]);
-  return btoa(binary).replace(/=/g, "").replace(/\\+/g, "-").replace(/\\//g, "_");
+  return btoa(binary).replace(/=/g, "").replace(/\+/g, "-").replace(/\//g, "_");
 }
 
 function base64UrlDecode(value) {
@@ -857,7 +857,7 @@ function sanitizePortfolioFields(input) {
   if (!input || typeof input !== "object" || Array.isArray(input)) return null;
   const fields = {};
   for (const [key, rawValue] of Object.entries(input)) {
-    if (!/^(text|image)\\.[a-zA-Z0-9_.-]{1,110}$/.test(key)) continue;
+    if (!/^(text|image)\.[a-zA-Z0-9_.-]{1,110}$/.test(key)) continue;
     if (typeof rawValue !== "string") continue;
     if (key.startsWith("text.")) {
       fields[key] = rawValue.slice(0, 5000);
